@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Beyond The Frame — Photography Contest</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
+    <link rel="preconnect" href="https://tjsnjtzcaannryzsxhnf.supabase.co" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- Fixed Still Hero Background (Cropped per viewport, dark vignette overlay) -->
+    <div class="hero-bg-fixed" aria-hidden="true">
+      <picture class="hero-bg-picture">
+        <source media="(max-width: 767px)" srcset="/src/assets/hero-bg-mobile.jpg" />
+        <img
+          src="/src/assets/hero-bg-desktop.jpg"
+          alt=""
+          class="hero-bg-img"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+        />
+      </picture>
+      <div class="hero-bg-shade"></div>
+    </div>
+
+    <!-- Navigation Bar (Rectangular, dark glass, slides down after hero entrance) -->
+    <header class="navbar-wrapper" id="main-navbar">
+      <nav class="navbar">
+        <div class="nav-brand-group">
+          <a href="#home" class="nav-logo-link" id="nav-logo-link" aria-label="Beyond The Frame Home">
+            <img
+              src="/src/assets/logo-nav.png"
+              alt="Beyond The Frame"
+              class="nav-logo-img"
+              loading="eager"
+              fetchpriority="high"
+              decoding="async"
+            />
+          </a>
+
+          <!-- From Uiverse.io by srinivasaiml - https://uiverse.io/srinivasaiml/calm-parrot-39 -->
+          <div class="nav-pill-container" id="nav-pill-container" role="navigation" aria-label="Primary">
+            <input checked name="nav-tab" id="nav-radio-home" type="radio" value="home" />
+            <label for="nav-radio-home" id="nav-home">Home</label>
+
+            <input name="nav-tab" id="nav-radio-rules" type="radio" value="rules" />
+            <label for="nav-radio-rules" id="nav-rules">Rules</label>
+
+            <input name="nav-tab" id="nav-radio-dashboard" type="radio" value="dashboard" />
+            <label for="nav-radio-dashboard" id="nav-dashboard">Dashboard</label>
+
+            <div class="nav-pill-indicator" id="nav-pill-indicator"></div>
+          </div>
+        </div>
+
+        <div class="nav-right">
+          <!-- From Uiverse.io by reglobby - https://uiverse.io/reglobby/slimy-parrot-21 -->
+          <div
+            aria-label="User Login Button"
+            tabindex="0"
+            role="button"
+            class="nav-login-btn"
+            id="btn-open-login"
+          >
+            <div class="nav-login-btn-inner">
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                <g data-name="Layer 2" id="Layer_2">
+                  <path
+                    d="m15.626 11.769a6 6 0 1 0 -7.252 0 9.008 9.008 0 0 0 -5.374 8.231 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 9.008 9.008 0 0 0 -5.374-8.231zm-7.626-4.769a4 4 0 1 1 4 4 4 4 0 0 1 -4-4zm10 14h-12a1 1 0 0 1 -1-1 7 7 0 0 1 14 0 1 1 0 0 1 -1 1z"
+                  ></path>
+                </g>
+              </svg>
+              <p>Log In</p>
+            </div>
+          </div>
+
+          <!-- Shown ONLY when logged in -->
+          <button class="user-avatar-circle hidden" id="user-avatar-pill" title="View Dashboard" aria-label="User Profile">
+            <img class="nav-pfp-img hidden" id="nav-pfp-img" alt="Profile" />
+            <span class="user-avatar-initial" id="user-avatar-initial">U</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main id="app-container">
+
+      <!-- HOME VIEW -->
+      <div id="home-view" class="view active">
+        <!-- Fixed hero text & CTA (stays still on scroll, covered & hidden by overlay) -->
+        <div class="hero-fixed-layer" id="hero-fixed-layer">
+          <div class="hero-center-stack">
+            <!-- Rotating 3-slide Hero Text: top line static during iteration, big 2nd line animates -->
+            <div class="hero-rotator" id="hero-rotator" aria-live="polite">
+              <div class="hero-top-line" id="hero-top-line">Welcome to the</div>
+              <div class="hero-big-stage" id="hero-big-stage">
+                <h1 class="hero-big-slide" data-slide="0" data-top="Welcome to the">CONTEST</h1>
+                <h1 class="hero-big-slide" data-slide="1" data-top="Show your">Photography</h1>
+                <h1 class="hero-big-slide" data-slide="2" data-top="Show your">Creativity</h1>
+              </div>
+            </div>
+
+            <!-- From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/lucky-bulldog-57 -->
+            <div class="hero-action" id="hero-action">
+              <button class="hero-cta-btn" id="btn-hero-action" type="button">
+                <span class="hero-cta-text" id="hero-cta-text">Participate</span>
+                <span class="hero-cta-icon" aria-hidden="true">
+                  <svg
+                    width="16"
+                    height="19"
+                    viewBox="0 0 16 19"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <circle cx="1.61321" cy="1.61321" r="1.5" fill="#000814"></circle>
+                    <circle cx="5.73583" cy="1.61321" r="1.5" fill="#000814"></circle>
+                    <circle cx="5.73583" cy="5.5566" r="1.5" fill="#000814"></circle>
+                    <circle cx="9.85851" cy="5.5566" r="1.5" fill="#000814"></circle>
+                    <circle cx="9.85851" cy="9.5" r="1.5" fill="#000814"></circle>
+                    <circle cx="13.9811" cy="9.5" r="1.5" fill="#000814"></circle>
+                    <circle cx="5.73583" cy="13.4434" r="1.5" fill="#000814"></circle>
+                    <circle cx="9.85851" cy="13.4434" r="1.5" fill="#000814"></circle>
+                    <circle cx="1.61321" cy="17.3868" r="1.5" fill="#000814"></circle>
+                    <circle cx="5.73583" cy="17.3868" r="1.5" fill="#000814"></circle>
+                  </svg>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scroll spacer matching initial hero height before folder overlay -->
+        <section id="home" class="hero-spacer" aria-hidden="true"></section>
+
+        <!-- Main Overlay Layer (Dark grayish semi-transparent folder sheet) -->
+        <section id="contest-overlay" class="rules-overlay-wrapper">
+          <!-- Clean Folder top-left protruding tab -->
+          <div class="folder-tab-row" aria-hidden="true">
+            <div class="folder-tab-ear"></div>
+            <svg class="folder-tab-curve" viewBox="0 0 48 44" preserveAspectRatio="none">
+              <path d="M0,0 C18,0 24,44 48,44 L0,44 Z" fill="rgba(11, 15, 22, 0.86)" />
+              <path d="M0,0.5 C18,0.5 24,43.5 48,43.5" fill="none" stroke="rgba(255, 255, 255, 0.08)" stroke-width="1" />
+            </svg>
+            <div class="folder-tab-line"></div>
+          </div>
+
+          <div class="rules-overlay-body">
+            <div class="rules-inner">
+              <!-- WHAT IS THIS? -->
+              <section id="about-section" class="overlay-section about-section">
+                <div class="rules-heading-wrap">
+                  <span class="rules-watermark" aria-hidden="true">ABOUT</span>
+                  <h2 class="rules-main-title">What is this?</h2>
+                </div>
+                <p class="about-copy">
+                  This is a photography contest, where you can submit your pictures and compete with others. There will be a 1 month window to upload your best photos, and after all the submissions we will conduct a voting session
+                </p>
+
+                <!-- DOOMSDAY-STYLE SUBMISSION WINDOW CLOCK (Text-only DD : HH : MM : SS) -->
+                <div class="doomsday-clock-wrap" id="submission-clock">
+                  <p class="doomsday-heading">Submission window</p>
+                  <div class="doomsday-row" aria-label="Submission countdown">
+                    <div class="doomsday-unit">
+                      <span class="doomsday-val" id="clock-days">30</span>
+                      <span class="doomsday-label">DAYS</span>
+                    </div>
+                    <span class="doomsday-colon" aria-hidden="true">:</span>
+                    <div class="doomsday-unit">
+                      <span class="doomsday-val" id="clock-hours">00</span>
+                      <span class="doomsday-label">HOURS</span>
+                    </div>
+                    <span class="doomsday-colon" aria-hidden="true">:</span>
+                    <div class="doomsday-unit">
+                      <span class="doomsday-val" id="clock-minutes">00</span>
+                      <span class="doomsday-label">MINUTES</span>
+                    </div>
+                    <span class="doomsday-colon" aria-hidden="true">:</span>
+                    <div class="doomsday-unit">
+                      <span class="doomsday-val" id="clock-seconds">00</span>
+                      <span class="doomsday-label">SECONDS</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- RULES AND GUIDELINES -->
+              <section id="rules" class="overlay-section rules-anchor-section">
+                <div class="rules-heading-wrap">
+                  <span class="rules-watermark" aria-hidden="true">RULES</span>
+                  <h2 class="rules-main-title">RULES AND GUIDELINES</h2>
+                </div>
+
+                <div class="rules-content">
+                  <!-- GUIDELINES SUBSECTION -->
+                  <div class="rules-group">
+                    <h3 class="rules-subheading">Guidelines</h3>
+                    <ol class="rules-list">
+                      <li class="rule-item rule-item-tags">
+                        <div class="rule-number">1</div>
+                        <div class="rule-body">
+                          <div class="guideline-row-head">
+                            <p class="rule-text">You have to pick 3 categories</p>
+                            <button
+                              type="button"
+                              class="guidelines-dropdown-btn"
+                              aria-expanded="false"
+                            >
+                              <span>Categories</span>
+                              <span class="dropdown-chevron" aria-hidden="true">&#9662;</span>
+                            </button>
+                          </div>
+                          <div class="guidelines-dropdown-panel" hidden>
+                            <div class="tags-vertical-list">
+                              <div class="tag-row">
+                                <span class="tag-chip">Nature</span>
+                                <p class="tag-desc">Natural landscapes, clouds, trees, etc.</p>
+                              </div>
+                              <div class="tag-row">
+                                <span class="tag-chip">Astrophotography</span>
+                                <p class="tag-desc">Night sky, moon, night-themed pics</p>
+                              </div>
+                              <div class="tag-row">
+                                <span class="tag-chip">Urban Theme</span>
+                                <p class="tag-desc">City landscapes and city-vibed pics</p>
+                              </div>
+                              <div class="tag-row">
+                                <span class="tag-chip">Structures</span>
+                                <p class="tag-desc">Monuments and ancient artifacts pics</p>
+                              </div>
+                              <div class="tag-row">
+                                <span class="tag-chip">Miniature</span>
+                                <p class="tag-desc">Macro and indoor pics</p>
+                              </div>
+                              <div class="tag-row">
+                                <span class="tag-chip">Portraits</span>
+                                <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+
+                      <li class="rule-item">
+                        <div class="rule-number">2</div>
+                        <div class="rule-body">
+                          <p class="rule-text">You have to upload 2 pics from each category you selected, totally 6 pictures</p>
+                        </div>
+                      </li>
+
+                      <li class="rule-item">
+                        <div class="rule-number">3</div>
+                        <div class="rule-body">
+                          <p class="rule-text">You can upload your profile picture TOO</p>
+                        </div>
+                      </li>
+                    </ol>
+                  </div>
+
+                  <!-- RULES SUBSECTION -->
+                  <div class="rules-group">
+                    <h3 class="rules-subheading">Rules</h3>
+                    <ol class="rules-list">
+                      <li class="rule-item">
+                        <div class="rule-number">1</div>
+                        <div class="rule-body">
+                          <p class="rule-text">All pictures need to be appropriate</p>
+                        </div>
+                      </li>
+
+                      <li class="rule-item">
+                        <div class="rule-number">2</div>
+                        <div class="rule-body">
+                          <p class="rule-text">Don't edit the images or use too much colour grading — let it be similar to the original</p>
+                        </div>
+                      </li>
+
+                      <li class="rule-item">
+                        <div class="rule-number">3</div>
+                        <div class="rule-body">
+                          <p class="rule-text">Don't use AI, create fake accounts, or cause problems</p>
+                        </div>
+                      </li>
+                    </ol>
+                  </div>
+                </div>
+              </section>
+
+              <!-- CONTRIBUTORS SECTION (Separate elevated overlay cards, staggered & scroll-animated) -->
+              <section id="contributors" class="overlay-section contributors-section">
+                <div class="rules-heading-wrap">
+                  <span class="rules-watermark" aria-hidden="true">TEAM</span>
+                  <h2 class="rules-main-title">Contributors</h2>
+                </div>
+                <div class="contributors-grid" id="contributors-grid">
+                  <!-- Left (a bit lower): Co-Developer -->
+                  <a
+                    href="https://www.instagram.com/zenwarrior_ht3/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="elevated-overlay-card contrib-card contrib-left"
+                  >
+                    <div class="contrib-avatar-wrap" data-ig-user="zenwarrior_ht3">
+                      <img class="contrib-avatar-img hidden" alt="zenwarrior_ht3" loading="lazy" />
+                      <span class="contrib-avatar-initial">Z</span>
+                    </div>
+                    <span class="contrib-username">@zenwarrior_ht3</span>
+                    <span class="contrib-role">Co-Developer</span>
+                  </a>
+
+                  <!-- Middle (a bit higher): Developer -->
+                  <a
+                    href="https://www.instagram.com/epicmaster__"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="elevated-overlay-card contrib-card contrib-center"
+                  >
+                    <div class="contrib-avatar-wrap" data-ig-user="epicmaster__">
+                      <img class="contrib-avatar-img hidden" alt="epicmaster__" loading="lazy" />
+                      <span class="contrib-avatar-initial">E</span>
+                    </div>
+                    <span class="contrib-username">@epicmaster__</span>
+                    <span class="contrib-role">Developer</span>
+                  </a>
+
+                  <!-- Right (a bit lower): Admin -->
+                  <a
+                    href="https://www.instagram.com/chinmay.mathapaty/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="elevated-overlay-card contrib-card contrib-right"
+                  >
+                    <div class="contrib-avatar-wrap" data-ig-user="chinmay.mathapaty">
+                      <img class="contrib-avatar-img hidden" alt="chinmay.mathapaty" loading="lazy" />
+                      <span class="contrib-avatar-initial">C</span>
+                    </div>
+                    <span class="contrib-username">@chinmay.mathapaty</span>
+                    <span class="contrib-role">Admin</span>
+                  </a>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Site Footer -->
+          <footer class="site-footer">
+            <div class="footer-inner">
+              <img
+                src="/src/assets/logo-nav.png"
+                alt="Beyond The Frame"
+                class="footer-logo-img"
+                loading="lazy"
+                decoding="async"
+              />
+              <p class="footer-quote">If you think you are good or not, prove it!</p>
+            </div>
+          </footer>
+        </section>
+      </div>
+
+      <!-- DASHBOARD VIEW -->
+      <div id="dashboard-view" class="view view-dark-surface hidden">
+        <div class="dash-container">
+          <!-- Profile shadow overlay card (lighter dark bg + shadow, pfp & name left, sign out right) -->
+          <div class="elevated-overlay-card dash-profile-card">
+            <div class="dash-profile-header" id="dash-profile-header">
+              <div class="dash-pfp-wrap" id="dash-pfp-wrap" title="Upload profile picture">
+                <img class="dash-pfp-img hidden" id="dash-pfp-img" alt="Profile" decoding="async" />
+                <div class="dash-pfp-placeholder" id="dash-pfp-placeholder">U</div>
+                <div class="dash-pfp-overlay" id="dash-pfp-overlay" title="Upload photo">+</div>
+                <span class="dash-pfp-edit-badge" aria-hidden="true">+</span>
+                <input type="file" id="dash-pfp-input" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden />
+              </div>
+              <h2 class="dash-username" id="dash-username-display">Username</h2>
+            </div>
+            <button class="btn btn-logout dash-logout-btn" id="btn-dash-logout">Sign Out</button>
+          </div>
+
+          <section class="dash-submissions" id="dash-submissions">
+            <!-- From Uiverse.io by alexruix - https://uiverse.io/alexruix/big-octopus-60 -->
+            <div class="uiv-loader-wrap hidden" id="dash-loading" aria-live="polite">
+              <div class="uiv-loader">
+                <span class="uiv-loader-text">loading</span>
+                <span class="uiv-loader-bar"></span>
+              </div>
+            </div>
+
+            <div class="slide-nav hidden" id="slide-nav">
+              <button class="slide-arrow" id="slide-prev" aria-label="Previous photo">&#8592;</button>
+              <span class="slide-count" id="slide-count">1 of 6</span>
+              <button class="slide-arrow" id="slide-next" aria-label="Next photo">&#8594;</button>
+            </div>
+
+            <div class="photo-slot" id="photo-slot">
+              <div class="photo-empty" id="photo-empty">
+                <span class="photo-empty-plus">+</span>
+                <p class="photo-empty-label">Add photo here</p>
+              </div>
+              <img class="photo-preview hidden" id="photo-preview" alt="Submission preview" decoding="async" />
+              <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden />
+            </div>
+
+            <div class="photo-settings hidden" id="photo-settings">
+              <div class="settings-section">
+                <p class="settings-label">Category (pick up to 3 categories, 2 photos each)</p>
+                <div class="tags-selector" id="tags-selector">
+                  <button class="tag-btn" data-tag="Nature">Nature</button>
+                  <button class="tag-btn" data-tag="Astrophotography">Astrophotography</button>
+                  <button class="tag-btn" data-tag="Urban Theme">Urban Theme</button>
+                  <button class="tag-btn" data-tag="Structures">Structures</button>
+                  <button class="tag-btn" data-tag="Miniature">Miniature</button>
+                  <button class="tag-btn" data-tag="Portraits">Portraits</button>
+                </div>
+              </div>
+
+              <div class="settings-section">
+                <label class="cg-label">
+                  <input type="checkbox" id="cg-check" class="cg-checkbox" />
+                  <span class="cg-text">Colour graded</span>
+                </label>
+              </div>
+
+              <div class="settings-section">
+                <label class="desc-label" for="photo-title">Title</label>
+                <input
+                  type="text"
+                  id="photo-title"
+                  class="title-input"
+                  placeholder="Enter a title…"
+                  maxlength="120"
+                  required
+                />
+              </div>
+
+              <div class="settings-section">
+                <label class="desc-label" for="photo-desc">Description <span class="optional-hint">(optional)</span></label>
+                <textarea id="photo-desc" class="desc-input" placeholder="Tell us about this photo…" rows="4"></textarea>
+              </div>
+
+              <div class="photo-actions-row">
+                <!-- From Uiverse.io by Peary74 - https://uiverse.io/Peary74/kind-cougar-54 -->
+                <button type="button" class="uiv-save-btn" id="save-photo-btn">
+                  <span class="uiv-save-svg-wrap-1">
+                    <span class="uiv-save-svg-wrap">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        width="26"
+                        height="26"
+                        class="uiv-save-icon"
+                      >
+                        <path
+                          d="M22,15.04C22,17.23 20.24,19 18.07,19H5.93C3.76,19 2,17.23 2,15.04C2,13.07 3.43,11.44 5.31,11.14C5.28,11 5.27,10.86 5.27,10.71C5.27,9.33 6.38,8.2 7.76,8.2C8.37,8.2 8.94,8.43 9.37,8.8C10.14,7.05 11.13,5.44 13.91,5.44C17.28,5.44 18.87,8.06 18.87,10.83C18.87,10.94 18.87,11.06 18.86,11.17C20.65,11.54 22,13.13 22,15.04Z"
+                        ></path>
+                      </svg>
+                    </span>
+                  </span>
+                  <span class="uiv-save-label" id="save-photo-label">Save</span>
+                </button>
+
+                <!-- From Uiverse.io by sihamjardi - https://uiverse.io/sihamjardi/empty-bat-84 -->
+                <button type="button" class="uiv-delete-btn" id="delete-photo-btn">
+                  <span class="uiv-delete-btn__text" id="delete-photo-label">Delete</span>
+                  <span class="uiv-delete-btn__icon">
+                    <svg
+                      class="uiv-delete-svg"
+                      height="512"
+                      viewBox="0 0 512 512"
+                      width="512"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M112,112l20,320c.95,18.49,14.4,32,32,32H348c17.67,0,30.87-13.51,32-32l20-320"
+                        style="fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;stroke-width:32px"
+                      ></path>
+                      <line
+                        style="stroke:#fff;stroke-linecap:round;stroke-miterlimit:10;stroke-width:32px"
+                        x1="80"
+                        x2="432"
+                        y1="112"
+                        y2="112"
+                      ></line>
+                      <path
+                        d="M192,112V72h0a23.93,23.93,0,0,1,24-24h80a23.93,23.93,0,0,1,24,24h0v40"
+                        style="fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;stroke-width:32px"
+                      ></path>
+                      <line
+                        style="fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;stroke-width:32px"
+                        x1="256"
+                        x2="256"
+                        y1="176"
+                        y2="400"
+                      ></line>
+                      <line
+                        style="fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;stroke-width:32px"
+                        x1="184"
+                        x2="192"
+                        y1="176"
+                        y2="400"
+                      ></line>
+                      <line
+                        style="fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;stroke-width:32px"
+                        x1="328"
+                        x2="320"
+                        y1="176"
+                        y2="400"
+                      ></line>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Dashboard Rules and Guidelines (matching Home typography) -->
+          <section class="dash-rules-section">
+            <div class="rules-heading-wrap">
+              <span class="rules-watermark" aria-hidden="true">RULES</span>
+              <h2 class="rules-main-title">RULES AND GUIDELINES</h2>
+            </div>
+
+            <div class="rules-content">
+              <div class="rules-group">
+                <h3 class="rules-subheading">Guidelines</h3>
+                <ol class="rules-list">
+                  <li class="rule-item rule-item-tags">
+                    <div class="rule-number">1</div>
+                    <div class="rule-body">
+                      <div class="guideline-row-head">
+                        <p class="rule-text">You have to pick 3 categories</p>
+                        <button
+                          type="button"
+                          class="guidelines-dropdown-btn"
+                          aria-expanded="false"
+                        >
+                          <span>Categories</span>
+                          <span class="dropdown-chevron" aria-hidden="true">&#9662;</span>
+                        </button>
+                      </div>
+                      <div class="guidelines-dropdown-panel" hidden>
+                        <div class="tags-vertical-list">
+                          <div class="tag-row">
+                            <span class="tag-chip">Nature</span>
+                            <p class="tag-desc">Natural landscapes, clouds, trees, etc.</p>
+                          </div>
+                          <div class="tag-row">
+                            <span class="tag-chip">Astrophotography</span>
+                            <p class="tag-desc">Night sky, moon, night-themed pics</p>
+                          </div>
+                          <div class="tag-row">
+                            <span class="tag-chip">Urban Theme</span>
+                            <p class="tag-desc">City landscapes and city-vibed pics</p>
+                          </div>
+                          <div class="tag-row">
+                            <span class="tag-chip">Structures</span>
+                            <p class="tag-desc">Monuments and ancient artifacts pics</p>
+                          </div>
+                          <div class="tag-row">
+                            <span class="tag-chip">Miniature</span>
+                            <p class="tag-desc">Macro and indoor pics</p>
+                          </div>
+                          <div class="tag-row">
+                            <span class="tag-chip">Portraits</span>
+                            <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+
+                  <li class="rule-item">
+                    <div class="rule-number">2</div>
+                    <div class="rule-body">
+                      <p class="rule-text">You have to upload 2 pics from each category you selected, totally 6 pictures</p>
+                    </div>
+                  </li>
+
+                  <li class="rule-item">
+                    <div class="rule-number">3</div>
+                    <div class="rule-body">
+                      <p class="rule-text">You can upload your profile picture TOO</p>
+                    </div>
+                  </li>
+                </ol>
+              </div>
+
+              <div class="rules-group">
+                <h3 class="rules-subheading">Rules</h3>
+                <ol class="rules-list">
+                  <li class="rule-item">
+                    <div class="rule-number">1</div>
+                    <div class="rule-body">
+                      <p class="rule-text">All pictures need to be appropriate</p>
+                    </div>
+                  </li>
+
+                  <li class="rule-item">
+                    <div class="rule-number">2</div>
+                    <div class="rule-body">
+                      <p class="rule-text">Don't edit the images or use too much colour grading — let it be similar to the original</p>
+                    </div>
+                  </li>
+
+                  <li class="rule-item">
+                    <div class="rule-number">3</div>
+                    <div class="rule-body">
+                      <p class="rule-text">Don't use AI, create fake accounts, or cause problems</p>
+                    </div>
+                  </li>
+                </ol>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ADMIN VIEW -->
+      <div id="admin-view" class="view view-dark-surface hidden">
+        <!-- Admin Header -->
+        <div class="admin-header">
+          <div class="double-font-container admin-title-wrap">
+            <span class="double-font-back">ADMIN</span>
+            <h1 class="admin-title">Admin Panel</h1>
+          </div>
+          <button class="btn btn-logout" id="btn-admin-logout">Sign Out</button>
+        </div>
+
+        <!-- Admin Tab Bar (same pill style as nav) -->
+        <div class="admin-tab-bar" id="admin-tab-bar">
+          <div class="admin-tab-pill-track">
+            <div class="admin-tab-pill-indicator" id="admin-tab-indicator"></div>
+            <label class="admin-tab-label">
+              <input type="radio" name="admin-tab" id="admin-radio-participants" value="participants" checked class="admin-radio-hidden" />
+              <span class="admin-tab-text">Participants</span>
+            </label>
+            <label class="admin-tab-label">
+              <input type="radio" name="admin-tab" id="admin-radio-abuse" value="abuse" class="admin-radio-hidden" />
+              <span class="admin-tab-text">Admin Abuse</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- PARTICIPANTS TAB CONTENT -->
+        <div class="admin-tab-content" id="admin-tab-participants">
+          <div class="admin-reset-requests hidden" id="admin-reset-requests"></div>
+          <div class="admin-submissions-grid" id="admin-submissions-grid">
+            <div class="uiv-loader-wrap" id="admin-loading" aria-live="polite">
+              <div class="uiv-loader">
+                <span class="uiv-loader-text">loading</span>
+                <span class="uiv-loader-bar"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ADMIN ABUSE TAB CONTENT -->
+        <div class="admin-tab-content hidden" id="admin-tab-abuse">
+          <div class="admin-abuse-wrap">
+
+            <!-- Ban IP Section -->
+            <div class="admin-abuse-section">
+              <h2 class="admin-abuse-heading">Ban IP</h2>
+              <p class="admin-abuse-desc">Enter an IP address to ban it from the website. All content from that IP will be locked and hidden.</p>
+              <div class="admin-ip-action-row">
+                <input type="text" id="ban-ip-input" class="round-input admin-ip-input" placeholder="e.g. 192.168.1.100" autocomplete="off" />
+                <button class="btn admin-ip-btn admin-ip-btn-ban" id="btn-ban-ip">Ban</button>
+              </div>
+              <div class="admin-banned-list-wrap">
+                <p class="admin-banned-list-label">Currently Banned IPs</p>
+                <div id="admin-banned-list" class="admin-banned-list">
+                  <p class="admin-banned-empty">No IPs currently banned.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Unban IP Section -->
+            <div class="admin-abuse-section">
+              <h2 class="admin-abuse-heading">Unban IP</h2>
+              <p class="admin-abuse-desc">Enter a banned IP address to unban it and restore their access.</p>
+              <div class="admin-ip-action-row">
+                <input type="text" id="unban-ip-input" class="round-input admin-ip-input" placeholder="e.g. 192.168.1.100" autocomplete="off" />
+                <button class="btn admin-ip-btn admin-ip-btn-unban" id="btn-unban-ip">Unban</button>
+              </div>
+              <div class="admin-banned-list-wrap">
+                <p class="admin-banned-list-label">Currently Unbanned IPs (previously banned)</p>
+                <div id="admin-unbanned-list" class="admin-banned-list">
+                  <p class="admin-banned-empty">No recently unbanned IPs.</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- PASSWORD RESET VIEW -->
+      <div id="reset-view" class="view view-dark-surface hidden">
+        <div class="reset-container">
+          <div class="double-font-container reset-heading-wrap">
+            <span class="double-font-back">RESET</span>
+            <h2 class="reset-title">New Password</h2>
+          </div>
+          <form id="reset-form" class="auth-form">
+            <div class="modal-alert hidden" id="reset-alert"></div>
+            <div class="input-group">
+              <input type="password" id="new-password" class="round-input" placeholder="New password" required minlength="6" />
+            </div>
+            <div class="input-group">
+              <input type="password" id="confirm-new-password" class="round-input" placeholder="Confirm new password" required minlength="6" />
+            </div>
+            <button type="submit" class="btn btn-submit" id="btn-reset-submit">Update Password</button>
+          </form>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- AUTH POPUP MODAL -->
+    <div class="modal-backdrop hidden" id="auth-modal">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-tabs">
+          <button class="modal-tab-btn" id="tab-register-btn">Register</button>
+          <button class="modal-tab-btn active" id="tab-login-btn">Login</button>
+        </div>
+
+        <div class="modal-alert hidden" id="modal-alert"></div>
+
+        <!-- REGISTER FORM -->
+        <form id="register-form" class="auth-form hidden" autocomplete="on">
+          <div class="double-font-container modal-heading-wrap">
+            <span class="double-font-back modal-back-title">JOIN</span>
+            <h3 class="modal-title">Register</h3>
+          </div>
+
+          <div class="input-group">
+            <input type="text" id="reg-username" class="round-input" placeholder="Username" required minlength="3" maxlength="30" autocomplete="username" />
+          </div>
+          <div class="input-group">
+            <input type="email" id="reg-email" class="round-input" placeholder="Email (optional — for password recovery)" autocomplete="email" />
+          </div>
+          <div class="input-group">
+            <input type="password" id="reg-password" class="round-input" placeholder="Password (min 6 chars)" required minlength="6" autocomplete="new-password" />
+          </div>
+          <div class="input-group">
+            <input type="password" id="reg-confirm-password" class="round-input" placeholder="Confirm Password" required minlength="6" autocomplete="new-password" />
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-cancel" id="btn-reg-cancel">Cancel</button>
+            <button type="submit" class="btn btn-submit" id="btn-reg-submit">Register</button>
+          </div>
+        </form>
+
+        <!-- LOGIN FORM -->
+        <form id="login-form" class="auth-form" autocomplete="on">
+          <div class="double-font-container modal-heading-wrap">
+            <span class="double-font-back modal-back-title">ENTER</span>
+            <h3 class="modal-title">Login</h3>
+          </div>
+
+          <div class="input-group">
+            <input type="text" id="login-username" class="round-input" placeholder="Username" required autocomplete="username" />
+          </div>
+          <div class="input-group">
+            <input type="password" id="login-password" class="round-input" placeholder="Password" required autocomplete="current-password" />
+          </div>
+
+          <div class="forgot-link-wrap">
+            <button type="button" class="forgot-link" id="btn-forgot-password">Forgot password?</button>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-cancel" id="btn-login-cancel">Cancel</button>
+            <button type="submit" class="btn btn-submit" id="btn-login-submit">Login</button>
+          </div>
+        </form>
+
+        <!-- FORGOT PASSWORD PANEL (hidden by default) -->
+        <div id="forgot-panel" class="auth-form hidden">
+          <div class="double-font-container modal-heading-wrap">
+            <span class="double-font-back modal-back-title">RESET</span>
+            <h3 class="modal-title">Forgot Password</h3>
+          </div>
+          <p class="forgot-info">Enter your username or email to request a password reset link.</p>
+          <div class="input-group">
+            <input type="text" id="forgot-username" class="round-input" placeholder="Username or Email" autocomplete="username" />
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-cancel" id="btn-forgot-back">← Back</button>
+            <button type="button" class="btn btn-submit" id="btn-forgot-send">Send Link</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FULL-SCREEN / CONTEST JUDGING LIGHTBOX MODAL -->
+    <div class="modal-backdrop lightbox-backdrop hidden" id="judging-lightbox" role="dialog" aria-modal="true" aria-label="Contest Judging Photo View">
+      <div class="lightbox-card">
+        <div class="lightbox-topbar">
+          <div class="lightbox-meta-head">
+            <span class="lightbox-user" id="lightbox-user">@photographer</span>
+            <span class="lightbox-badge" id="lightbox-category">Category</span>
+            <span class="lightbox-badge lightbox-badge-edited hidden" id="lightbox-edited">Edited</span>
+          </div>
+          <div class="lightbox-controls">
+            <button type="button" class="lightbox-btn" id="lightbox-zoom-btn" title="Toggle 100% Quality Inspect">100% Quality</button>
+            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div class="lightbox-stage" id="lightbox-stage">
+          <img class="lightbox-img" id="lightbox-img" alt="Submission full view" decoding="async" />
+        </div>
+        <div class="lightbox-caption">
+          <h3 class="lightbox-title" id="lightbox-title"></h3>
+          <p class="lightbox-desc hidden" id="lightbox-desc"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div class="toast hidden" id="toast-notification"></div>
+
+    <!-- SIZE ERROR POPUP -->
+    <div class="modal-backdrop hidden" id="size-error-modal">
+      <div class="modal-card size-error-card" role="alertdialog">
+        <p class="size-error-icon">⚠️</p>
+        <h3 class="size-error-title">File Too Large</h3>
+        <p class="size-error-msg" id="size-error-msg">The selected file exceeds the maximum allowed size.</p>
+        <button class="btn btn-submit" id="btn-size-error-ok">Got it</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

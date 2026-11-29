@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beyond The Frame — Reset Your Password</title>
+</head>
+<body style="margin:0;padding:0;background-color:#000814;font-family:'Plus Jakarta Sans',Arial,sans-serif;color:#ffffff;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#000814;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#0f1622;border:1px solid #243247;border-radius:16px;padding:32px 28px;">
+          <tr>
+            <td align="center" style="padding-bottom:20px;border-bottom:1px solid #243247;">
+              <div style="font-size:13px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#ffc300;">Beyond The Frame</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Photography Contest</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 0 12px;">
+              <h1 style="margin:0;font-size:22px;font-weight:800;color:#ffffff;line-height:1.3;">Reset Your Password</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding-bottom:24px;font-size:15px;line-height:1.6;color:#cbd5e1;">
+              We received a request to reset the password for your <strong>Beyond The Frame</strong> photography contest account. Tap the button below to choose a new password:
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding-bottom:24px;">
+              <a href="{{ .ConfirmationURL }}" style="display:inline-block;background-color:#ffc300;color:#000814;text-decoration:none;font-weight:800;font-size:15px;padding:14px 28px;border-radius:12px;">
+                Reset Password
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td style="font-size:12px;line-height:1.5;color:#94a3b8;word-break:break-all;border-top:1px solid #243247;padding-top:18px;">
+              If the button doesn't work, copy and paste this link into your browser:<br />
+              <a href="{{ .ConfirmationURL }}" style="color:#ffc300;text-decoration:underline;">{{ .ConfirmationURL }}</a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding-top:16px;font-size:12px;color:#64748b;">
+              Sent by Beyond The Frame Photography Contest ({{ .SiteURL }}). If you didn't request a password reset, you can safely ignore this email.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
