@@ -6,12 +6,12 @@
     <title>Beyond The Frame — Photography Contest</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="preconnect" href="https://tjsnjtzcaannryzsxhnf.supabase.co" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
+    <link rel="preconnect" href="https://tjsnjtzcaannryzsxhnf.supabase.co" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -50,6 +50,9 @@
           <div class="nav-pill-container" id="nav-pill-container" role="navigation" aria-label="Primary">
             <input checked name="nav-tab" id="nav-radio-home" type="radio" value="home" />
             <label for="nav-radio-home" id="nav-home">Home</label>
+
+            <input name="nav-tab" id="nav-radio-about" type="radio" value="about" />
+            <label for="nav-radio-about" id="nav-about">About</label>
 
             <input name="nav-tab" id="nav-radio-rules" type="radio" value="rules" />
             <label for="nav-radio-rules" id="nav-rules">Rules</label>
@@ -136,6 +139,13 @@
               </button>
             </div>
           </div>
+          <a class="instagram-fab is-unavailable" id="instagram-fab" aria-label="Contest Instagram profile" role="link" aria-disabled="true" tabindex="0" title="Instagram profile link coming soon">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="2" />
+              <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" />
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" />
+            </svg>
+          </a>
         </div>
 
         <!-- Scroll spacer matching initial hero height before folder overlay -->
@@ -156,7 +166,7 @@
           <div class="rules-overlay-body">
             <div class="rules-inner">
               <!-- WHAT IS THIS? -->
-              <section id="about-section" class="overlay-section about-section">
+              <section id="about" class="overlay-section about-section">
                 <div class="rules-heading-wrap">
                   <span class="rules-watermark" aria-hidden="true">ABOUT</span>
                   <h2 class="rules-main-title">What is this?</h2>
@@ -244,6 +254,10 @@
                                 <span class="tag-chip">Portraits</span>
                                 <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
                               </div>
+                              <div class="tag-row"><span class="tag-chip">Clouds</span><p class="tag-desc">Cloud formations and atmospheric skies</p></div>
+                              <div class="tag-row"><span class="tag-chip">Urban</span><p class="tag-desc">City streets and urban scenes</p></div>
+                              <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings and architectural details</p></div>
+                              <div class="tag-row"><span class="tag-chip">Miniatures</span><p class="tag-desc">Small-scale and miniature scenes</p></div>
                             </div>
                           </div>
                         </div>
@@ -255,12 +269,9 @@
                           <p class="rule-text">You have to upload 2 pics from each category you selected, totally 6 pictures</p>
                         </div>
                       </li>
-
                       <li class="rule-item">
                         <div class="rule-number">3</div>
-                        <div class="rule-body">
-                          <p class="rule-text">You can upload your profile picture TOO</p>
-                        </div>
+                        <div class="rule-body"><p class="rule-text">You can upload your profile picture TOO</p></div>
                       </li>
                     </ol>
                   </div>
@@ -309,8 +320,8 @@
                     class="elevated-overlay-card contrib-card contrib-left"
                   >
                     <div class="contrib-avatar-wrap" data-ig-user="zenwarrior_ht3">
-                      <img class="contrib-avatar-img hidden" alt="zenwarrior_ht3" loading="lazy" />
-                      <span class="contrib-avatar-initial">Z</span>
+                      <img class="contrib-avatar-img" src="/contributors/zenworrior.png" alt="zenwarrior_ht3" width="78" height="78" loading="lazy" decoding="async" />
+                      <span class="contrib-avatar-initial hidden">Z</span>
                     </div>
                     <span class="contrib-username">@zenwarrior_ht3</span>
                     <span class="contrib-role">Co-Developer</span>
@@ -324,8 +335,8 @@
                     class="elevated-overlay-card contrib-card contrib-center"
                   >
                     <div class="contrib-avatar-wrap" data-ig-user="epicmaster__">
-                      <img class="contrib-avatar-img hidden" alt="epicmaster__" loading="lazy" />
-                      <span class="contrib-avatar-initial">E</span>
+                      <img class="contrib-avatar-img" src="/contributors/epicmaster.png" alt="epicmaster__" width="78" height="78" loading="lazy" decoding="async" />
+                      <span class="contrib-avatar-initial hidden">E</span>
                     </div>
                     <span class="contrib-username">@epicmaster__</span>
                     <span class="contrib-role">Developer</span>
@@ -339,8 +350,8 @@
                     class="elevated-overlay-card contrib-card contrib-right"
                   >
                     <div class="contrib-avatar-wrap" data-ig-user="chinmay.mathapaty">
-                      <img class="contrib-avatar-img hidden" alt="chinmay.mathapaty" loading="lazy" />
-                      <span class="contrib-avatar-initial">C</span>
+                      <img class="contrib-avatar-img" src="/contributors/chinmay.png" alt="chinmay.mathapaty" width="78" height="78" loading="lazy" decoding="async" />
+                      <span class="contrib-avatar-initial hidden">C</span>
                     </div>
                     <span class="contrib-username">@chinmay.mathapaty</span>
                     <span class="contrib-role">Admin</span>
@@ -353,6 +364,10 @@
           <!-- Site Footer -->
           <footer class="site-footer">
             <div class="footer-inner">
+              <div class="footer-copy">
+                <p class="footer-brand-name">Beyond The Frame</p>
+                <p class="footer-tagline">Get good photos</p>
+              </div>
               <img
                 src="/src/assets/logo-nav.png"
                 alt="Beyond The Frame"
@@ -360,7 +375,6 @@
                 loading="lazy"
                 decoding="async"
               />
-              <p class="footer-quote">If you think you are good or not, prove it!</p>
             </div>
           </footer>
         </section>
@@ -372,12 +386,11 @@
           <!-- Profile shadow overlay card (lighter dark bg + shadow, pfp & name left, sign out right) -->
           <div class="elevated-overlay-card dash-profile-card">
             <div class="dash-profile-header" id="dash-profile-header">
-              <div class="dash-pfp-wrap" id="dash-pfp-wrap" title="Upload profile picture">
-                <img class="dash-pfp-img hidden" id="dash-pfp-img" alt="Profile" decoding="async" />
+              <div class="dash-pfp-wrap" id="dash-pfp-wrap">
+                <img class="dash-pfp-img hidden" id="dash-pfp-img" alt="Profile" />
                 <div class="dash-pfp-placeholder" id="dash-pfp-placeholder">U</div>
                 <div class="dash-pfp-overlay" id="dash-pfp-overlay" title="Upload photo">+</div>
-                <span class="dash-pfp-edit-badge" aria-hidden="true">+</span>
-                <input type="file" id="dash-pfp-input" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden />
+                <input type="file" id="dash-pfp-input" accept="image/jpeg,image/png,image/webp" hidden />
               </div>
               <h2 class="dash-username" id="dash-username-display">Username</h2>
             </div>
@@ -404,8 +417,8 @@
                 <span class="photo-empty-plus">+</span>
                 <p class="photo-empty-label">Add photo here</p>
               </div>
-              <img class="photo-preview hidden" id="photo-preview" alt="Submission preview" decoding="async" />
-              <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden />
+              <img class="photo-preview hidden" id="photo-preview" alt="Submission preview" />
+              <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp" hidden />
             </div>
 
             <div class="photo-settings hidden" id="photo-settings">
@@ -418,6 +431,10 @@
                   <button class="tag-btn" data-tag="Structures">Structures</button>
                   <button class="tag-btn" data-tag="Miniature">Miniature</button>
                   <button class="tag-btn" data-tag="Portraits">Portraits</button>
+                  <button class="tag-btn" data-tag="Clouds">Clouds</button>
+                  <button class="tag-btn" data-tag="Urban">Urban</button>
+                  <button class="tag-btn" data-tag="Structure">Structure</button>
+                  <button class="tag-btn" data-tag="Miniatures">Miniatures</button>
                 </div>
               </div>
 
@@ -571,6 +588,10 @@
                             <span class="tag-chip">Portraits</span>
                             <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
                           </div>
+                          <div class="tag-row"><span class="tag-chip">Clouds</span><p class="tag-desc">Cloud formations and atmospheric skies</p></div>
+                          <div class="tag-row"><span class="tag-chip">Urban</span><p class="tag-desc">City streets and urban scenes</p></div>
+                          <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings and architectural details</p></div>
+                          <div class="tag-row"><span class="tag-chip">Miniatures</span><p class="tag-desc">Small-scale and miniature scenes</p></div>
                         </div>
                       </div>
                     </div>
@@ -582,12 +603,9 @@
                       <p class="rule-text">You have to upload 2 pics from each category you selected, totally 6 pictures</p>
                     </div>
                   </li>
-
                   <li class="rule-item">
                     <div class="rule-number">3</div>
-                    <div class="rule-body">
-                      <p class="rule-text">You can upload your profile picture TOO</p>
-                    </div>
+                    <div class="rule-body"><p class="rule-text">You can upload your profile picture TOO</p></div>
                   </li>
                 </ol>
               </div>
@@ -620,6 +638,15 @@
             </div>
           </section>
         </div>
+        <footer class="site-footer">
+          <div class="footer-inner">
+            <div class="footer-copy">
+              <p class="footer-brand-name">Beyond The Frame</p>
+              <p class="footer-tagline">Get good photos</p>
+            </div>
+            <img src="/src/assets/logo-nav.png" alt="Beyond The Frame" class="footer-logo-img" width="122" height="38" loading="lazy" decoding="async" />
+          </div>
+        </footer>
       </div>
 
       <!-- ADMIN VIEW -->
@@ -664,6 +691,26 @@
         <!-- ADMIN ABUSE TAB CONTENT -->
         <div class="admin-tab-content hidden" id="admin-tab-abuse">
           <div class="admin-abuse-wrap">
+
+            <!-- Edit participant account details -->
+            <form class="admin-abuse-section admin-profile-edit" id="admin-profile-edit-form">
+              <h2 class="admin-abuse-heading">Edit Participant Account</h2>
+              <p class="admin-abuse-desc">Update a participant’s username or add/change the email used for password recovery.</p>
+              <label class="admin-edit-label" for="admin-profile-target">Current username</label>
+              <input type="text" id="admin-profile-target" class="round-input admin-ip-input" placeholder="Username to find" minlength="3" maxlength="30" required autocomplete="off" />
+              <div class="admin-profile-edit-fields">
+                <div>
+                  <label class="admin-edit-label" for="admin-profile-new-username">New username</label>
+                  <input type="text" id="admin-profile-new-username" class="round-input admin-ip-input" placeholder="Leave blank to keep" minlength="3" maxlength="30" autocomplete="off" />
+                </div>
+                <div>
+                  <label class="admin-edit-label" for="admin-profile-new-email">Email</label>
+                  <input type="email" id="admin-profile-new-email" class="round-input admin-ip-input" placeholder="Add or update recovery email" autocomplete="email" />
+                </div>
+              </div>
+              <button class="btn admin-ip-btn admin-profile-edit-submit" id="admin-profile-edit-submit" type="submit">Save Account Details</button>
+              <p class="admin-profile-edit-status" id="admin-profile-edit-status" role="status" aria-live="polite"></p>
+            </form>
 
             <!-- Ban IP Section -->
             <div class="admin-abuse-section">
@@ -789,38 +836,14 @@
             <span class="double-font-back modal-back-title">RESET</span>
             <h3 class="modal-title">Forgot Password</h3>
           </div>
-          <p class="forgot-info">Enter your username or email to request a password reset link.</p>
+          <p class="forgot-info">Enter your username or registered email to request a password reset link.</p>
           <div class="input-group">
-            <input type="text" id="forgot-username" class="round-input" placeholder="Username or Email" autocomplete="username" />
+            <input type="text" id="forgot-username" class="round-input" placeholder="Username or email" autocomplete="username" />
           </div>
           <div class="modal-actions">
             <button type="button" class="btn btn-cancel" id="btn-forgot-back">← Back</button>
             <button type="button" class="btn btn-submit" id="btn-forgot-send">Send Link</button>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- FULL-SCREEN / CONTEST JUDGING LIGHTBOX MODAL -->
-    <div class="modal-backdrop lightbox-backdrop hidden" id="judging-lightbox" role="dialog" aria-modal="true" aria-label="Contest Judging Photo View">
-      <div class="lightbox-card">
-        <div class="lightbox-topbar">
-          <div class="lightbox-meta-head">
-            <span class="lightbox-user" id="lightbox-user">@photographer</span>
-            <span class="lightbox-badge" id="lightbox-category">Category</span>
-            <span class="lightbox-badge lightbox-badge-edited hidden" id="lightbox-edited">Edited</span>
-          </div>
-          <div class="lightbox-controls">
-            <button type="button" class="lightbox-btn" id="lightbox-zoom-btn" title="Toggle 100% Quality Inspect">100% Quality</button>
-            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close">✕</button>
-          </div>
-        </div>
-        <div class="lightbox-stage" id="lightbox-stage">
-          <img class="lightbox-img" id="lightbox-img" alt="Submission full view" decoding="async" />
-        </div>
-        <div class="lightbox-caption">
-          <h3 class="lightbox-title" id="lightbox-title"></h3>
-          <p class="lightbox-desc hidden" id="lightbox-desc"></p>
         </div>
       </div>
     </div>
@@ -835,6 +858,25 @@
         <h3 class="size-error-title">File Too Large</h3>
         <p class="size-error-msg" id="size-error-msg">The selected file exceeds the maximum allowed size.</p>
         <button class="btn btn-submit" id="btn-size-error-ok">Got it</button>
+      </div>
+    </div>
+
+    <!-- Admin judging full-view modal -->
+    <div class="modal-backdrop lightbox-backdrop hidden" id="judging-lightbox" role="dialog" aria-modal="true" aria-label="Contest photo full view">
+      <div class="lightbox-card">
+        <div class="lightbox-topbar">
+          <div class="lightbox-meta-head">
+            <span class="lightbox-user" id="lightbox-user">@photographer</span>
+            <span class="lightbox-badge" id="lightbox-category">Category</span>
+            <span class="lightbox-badge lightbox-badge-edited hidden" id="lightbox-edited">Edited</span>
+          </div>
+          <div class="lightbox-controls">
+            <button type="button" class="lightbox-btn" id="lightbox-zoom-btn">Inspect at 100%</button>
+            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close">×</button>
+          </div>
+        </div>
+        <div class="lightbox-stage" id="lightbox-stage"><img class="lightbox-img" id="lightbox-img" alt="Submission full view" decoding="async" /></div>
+        <div class="lightbox-caption"><h3 class="lightbox-title" id="lightbox-title"></h3><p class="lightbox-desc hidden" id="lightbox-desc"></p></div>
       </div>
     </div>
 

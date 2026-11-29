@@ -6,14 +6,14 @@
     <title>Beyond The Frame — Photography Contest</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="preconnect" href="https://tjsnjtzcaannryzsxhnf.supabase.co" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="/assets/index-CfYi0jWV.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-xFoDCsRU.css">
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
+    <link rel="preconnect" href="https://tjsnjtzcaannryzsxhnf.supabase.co" crossorigin />
+    <script type="module" crossorigin src="/assets/index-LK6BO3sM.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-nN1wK1P5.css">
   </head>
   <body>
     <!-- Fixed Still Hero Background (Cropped per viewport, dark vignette overlay) -->
@@ -245,6 +245,10 @@
                                 <span class="tag-chip">Portraits</span>
                                 <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
                               </div>
+                              <div class="tag-row"><span class="tag-chip">Clouds</span><p class="tag-desc">Cloud formations and atmospheric skies</p></div>
+                              <div class="tag-row"><span class="tag-chip">Urban</span><p class="tag-desc">City streets and urban scenes</p></div>
+                              <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings and architectural details</p></div>
+                              <div class="tag-row"><span class="tag-chip">Miniatures</span><p class="tag-desc">Small-scale and miniature scenes</p></div>
                             </div>
                           </div>
                         </div>
@@ -256,12 +260,9 @@
                           <p class="rule-text">You have to upload 2 pics from each category you selected, totally 6 pictures</p>
                         </div>
                       </li>
-
                       <li class="rule-item">
                         <div class="rule-number">3</div>
-                        <div class="rule-body">
-                          <p class="rule-text">You can upload your profile picture TOO</p>
-                        </div>
+                        <div class="rule-body"><p class="rule-text">You can upload your profile picture TOO</p></div>
                       </li>
                     </ol>
                   </div>
@@ -373,12 +374,11 @@
           <!-- Profile shadow overlay card (lighter dark bg + shadow, pfp & name left, sign out right) -->
           <div class="elevated-overlay-card dash-profile-card">
             <div class="dash-profile-header" id="dash-profile-header">
-              <div class="dash-pfp-wrap" id="dash-pfp-wrap" title="Upload profile picture">
-                <img class="dash-pfp-img hidden" id="dash-pfp-img" alt="Profile" decoding="async" />
+              <div class="dash-pfp-wrap" id="dash-pfp-wrap">
+                <img class="dash-pfp-img hidden" id="dash-pfp-img" alt="Profile" />
                 <div class="dash-pfp-placeholder" id="dash-pfp-placeholder">U</div>
                 <div class="dash-pfp-overlay" id="dash-pfp-overlay" title="Upload photo">+</div>
-                <span class="dash-pfp-edit-badge" aria-hidden="true">+</span>
-                <input type="file" id="dash-pfp-input" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden />
+                <input type="file" id="dash-pfp-input" accept="image/jpeg,image/png,image/webp" hidden />
               </div>
               <h2 class="dash-username" id="dash-username-display">Username</h2>
             </div>
@@ -405,8 +405,8 @@
                 <span class="photo-empty-plus">+</span>
                 <p class="photo-empty-label">Add photo here</p>
               </div>
-              <img class="photo-preview hidden" id="photo-preview" alt="Submission preview" decoding="async" />
-              <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden />
+              <img class="photo-preview hidden" id="photo-preview" alt="Submission preview" />
+              <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp" hidden />
             </div>
 
             <div class="photo-settings hidden" id="photo-settings">
@@ -419,6 +419,10 @@
                   <button class="tag-btn" data-tag="Structures">Structures</button>
                   <button class="tag-btn" data-tag="Miniature">Miniature</button>
                   <button class="tag-btn" data-tag="Portraits">Portraits</button>
+                  <button class="tag-btn" data-tag="Clouds">Clouds</button>
+                  <button class="tag-btn" data-tag="Urban">Urban</button>
+                  <button class="tag-btn" data-tag="Structure">Structure</button>
+                  <button class="tag-btn" data-tag="Miniatures">Miniatures</button>
                 </div>
               </div>
 
@@ -572,6 +576,10 @@
                             <span class="tag-chip">Portraits</span>
                             <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
                           </div>
+                          <div class="tag-row"><span class="tag-chip">Clouds</span><p class="tag-desc">Cloud formations and atmospheric skies</p></div>
+                          <div class="tag-row"><span class="tag-chip">Urban</span><p class="tag-desc">City streets and urban scenes</p></div>
+                          <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings and architectural details</p></div>
+                          <div class="tag-row"><span class="tag-chip">Miniatures</span><p class="tag-desc">Small-scale and miniature scenes</p></div>
                         </div>
                       </div>
                     </div>
@@ -583,12 +591,9 @@
                       <p class="rule-text">You have to upload 2 pics from each category you selected, totally 6 pictures</p>
                     </div>
                   </li>
-
                   <li class="rule-item">
                     <div class="rule-number">3</div>
-                    <div class="rule-body">
-                      <p class="rule-text">You can upload your profile picture TOO</p>
-                    </div>
+                    <div class="rule-body"><p class="rule-text">You can upload your profile picture TOO</p></div>
                   </li>
                 </ol>
               </div>
@@ -790,38 +795,14 @@
             <span class="double-font-back modal-back-title">RESET</span>
             <h3 class="modal-title">Forgot Password</h3>
           </div>
-          <p class="forgot-info">Enter your username or email to request a password reset link.</p>
+          <p class="forgot-info">Enter your username or registered email to request a password reset link.</p>
           <div class="input-group">
-            <input type="text" id="forgot-username" class="round-input" placeholder="Username or Email" autocomplete="username" />
+            <input type="text" id="forgot-username" class="round-input" placeholder="Username or email" autocomplete="username" />
           </div>
           <div class="modal-actions">
             <button type="button" class="btn btn-cancel" id="btn-forgot-back">← Back</button>
             <button type="button" class="btn btn-submit" id="btn-forgot-send">Send Link</button>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- FULL-SCREEN / CONTEST JUDGING LIGHTBOX MODAL -->
-    <div class="modal-backdrop lightbox-backdrop hidden" id="judging-lightbox" role="dialog" aria-modal="true" aria-label="Contest Judging Photo View">
-      <div class="lightbox-card">
-        <div class="lightbox-topbar">
-          <div class="lightbox-meta-head">
-            <span class="lightbox-user" id="lightbox-user">@photographer</span>
-            <span class="lightbox-badge" id="lightbox-category">Category</span>
-            <span class="lightbox-badge lightbox-badge-edited hidden" id="lightbox-edited">Edited</span>
-          </div>
-          <div class="lightbox-controls">
-            <button type="button" class="lightbox-btn" id="lightbox-zoom-btn" title="Toggle 100% Quality Inspect">100% Quality</button>
-            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close">✕</button>
-          </div>
-        </div>
-        <div class="lightbox-stage" id="lightbox-stage">
-          <img class="lightbox-img" id="lightbox-img" alt="Submission full view" decoding="async" />
-        </div>
-        <div class="lightbox-caption">
-          <h3 class="lightbox-title" id="lightbox-title"></h3>
-          <p class="lightbox-desc hidden" id="lightbox-desc"></p>
         </div>
       </div>
     </div>
@@ -836,6 +817,25 @@
         <h3 class="size-error-title">File Too Large</h3>
         <p class="size-error-msg" id="size-error-msg">The selected file exceeds the maximum allowed size.</p>
         <button class="btn btn-submit" id="btn-size-error-ok">Got it</button>
+      </div>
+    </div>
+
+    <!-- Admin judging full-view modal -->
+    <div class="modal-backdrop lightbox-backdrop hidden" id="judging-lightbox" role="dialog" aria-modal="true" aria-label="Contest photo full view">
+      <div class="lightbox-card">
+        <div class="lightbox-topbar">
+          <div class="lightbox-meta-head">
+            <span class="lightbox-user" id="lightbox-user">@photographer</span>
+            <span class="lightbox-badge" id="lightbox-category">Category</span>
+            <span class="lightbox-badge lightbox-badge-edited hidden" id="lightbox-edited">Edited</span>
+          </div>
+          <div class="lightbox-controls">
+            <button type="button" class="lightbox-btn" id="lightbox-zoom-btn">Inspect at 100%</button>
+            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close">×</button>
+          </div>
+        </div>
+        <div class="lightbox-stage" id="lightbox-stage"><img class="lightbox-img" id="lightbox-img" alt="Submission full view" decoding="async" /></div>
+        <div class="lightbox-caption"><h3 class="lightbox-title" id="lightbox-title"></h3><p class="lightbox-desc hidden" id="lightbox-desc"></p></div>
       </div>
     </div>
 

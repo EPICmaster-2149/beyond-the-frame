@@ -120,13 +120,14 @@ BEGIN
     v_username := 'user_' || substr(NEW.id::text, 1, 8);
   END IF;
 
-  INSERT INTO public.profiles (id, username, email, avatar_url, avatar_path, created_at, updated_at)
+  INSERT INTO public.profiles (id, username, email, avatar_url, avatar_path, cloudinary_public_id, created_at, updated_at)
   VALUES (
     NEW.id,
     v_username,
     NEW.email,
     NEW.raw_user_meta_data->>'avatar_url',
     NEW.raw_user_meta_data->>'avatar_path',
+    NEW.raw_user_meta_data->>'cloudinary_public_id',
     coalesce(NEW.created_at, timezone('utc'::text, now())),
     timezone('utc'::text, now())
   )
@@ -307,86 +308,8 @@ REVOKE EXECUTE ON FUNCTION public.handle_updated_at() FROM PUBLIC, anon, authent
 REVOKE EXECUTE ON FUNCTION public.increment_submission_votes(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.increment_submission_votes(uuid) TO authenticated;
 
--- 14. Create Storage Buckets
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES 
-  ('avatars', 'avatars', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
-  ('contest-photos', 'contest-photos', true, 26214400, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
-ON CONFLICT (id) DO UPDATE 
-SET public = true,
-    file_size_limit = EXCLUDED.file_size_limit,
-    allowed_mime_types = EXCLUDED.allowed_mime_types;
-
--- 15. Storage RLS Policies
--- SELECT: Public can view images
-CREATE POLICY "Public can view avatars"
-  ON storage.objects FOR SELECT
-  TO public
-  USING (bucket_id = 'avatars');
-
-CREATE POLICY "Public can view contest photos"
-  ON storage.objects FOR SELECT
-  TO public
-  USING (bucket_id = 'contest-photos');
-
--- INSERT: Authenticated users can upload to their own user_id folder
-CREATE POLICY "Users can upload own avatar"
-  ON storage.objects FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    bucket_id = 'avatars' AND
-    (storage.foldername(name))[1] = (SELECT auth.uid()::text)
-  );
-
-CREATE POLICY "Users can upload own contest photo"
-  ON storage.objects FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    bucket_id = 'contest-photos' AND
-    (storage.foldername(name))[1] = (SELECT auth.uid()::text)
-  );
-
--- UPDATE: Authenticated users can update files in their own user_id folder
-CREATE POLICY "Users can update own avatar"
-  ON storage.objects FOR UPDATE
-  TO authenticated
-  USING (
-    bucket_id = 'avatars' AND
-    (storage.foldername(name))[1] = (SELECT auth.uid()::text)
-  )
-  WITH CHECK (
-    bucket_id = 'avatars' AND
-    (storage.foldername(name))[1] = (SELECT auth.uid()::text)
-  );
-
-CREATE POLICY "Users can update own contest photo"
-  ON storage.objects FOR UPDATE
-  TO authenticated
-  USING (
-    bucket_id = 'contest-photos' AND
-    (storage.foldername(name))[1] = (SELECT auth.uid()::text)
-  )
-  WITH CHECK (
-    bucket_id = 'contest-photos' AND
-    (storage.foldername(name))[1] = (SELECT auth.uid()::text)
-  );
-
--- DELETE: Authenticated users can delete files in their own user_id folder
-CREATE POLICY "Users can delete own avatar"
-  ON storage.objects FOR DELETE
-  TO authenticated
-  USING (
-    bucket_id = 'avatars' AND
-    (storage.foldername(name))[1] = (SELECT auth.uid()::text)
-  );
-
-CREATE POLICY "Users can delete own contest photo"
-  ON storage.objects FOR DELETE
-  TO authenticated
-  USING (
-    bucket_id = 'contest-photos' AND
-    (storage.foldername(name))[1] = (SELECT auth.uid()::text)
-  );
+-- Images are stored in Cloudinary. Existing Supabase Storage objects are kept for
+-- legacy image_url values and are not modified by this schema setup script.
 
 -- =============================================================================
 -- BANNED IPS TABLE (Admin Abuse Panel — Supabase-backed)

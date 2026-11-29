@@ -1,11 +1,6 @@
 import { supabase } from './supabase.js';
-import { ADMIN_SUPPORT_EMAIL } from './config.js';
-import {
-  uploadToCloudinary,
-  validateImageFile,
-  getCloudinaryUrl,
-  applyProgressiveImage
-} from './cloudinary.js';
+import { ADMIN_SUPPORT_EMAIL, CONTEST_INSTAGRAM_URL } from './config.js';
+import { uploadToCloudinary, getCloudinaryUrl, applyProgressiveImage } from './cloudinary.js';
 
 /* ==========================================================================
    APP STATE
@@ -14,54 +9,28 @@ let currentUser    = null;
 let currentProfile = null;
 
 // 6-slot submission state (3 categories x 2 photos each)
-// slides[0..5] = { file, localUrl, imageUrl, imagePath, cloudinaryPublicId, category, isColorGraded, title, description, saved }
+// imagePath/avatarPath remain available only for legacy Supabase objects.
+// cloudinaryPublicId is used for newly uploaded assets.
 const SLIDE_COUNT = 6;
 let slides        = Array.from({ length: SLIDE_COUNT }, () => createEmptySlide());
 let currentSlide  = 0;  // 0-indexed
 
-const LEGACY_TAG_MAP = {
-  Clouds: 'Nature',
-  Urban: 'Urban Theme',
-  Structure: 'Structures',
-  Miniatures: 'Miniature'
-};
-
 function createEmptySlide() {
-  return {
-    file: null,
-    localUrl: null,
-    imageUrl: null,
-    imagePath: null,
-    cloudinaryPublicId: null,
-    category: null,
-    isColorGraded: false,
-    title: '',
-    description: '',
-    saved: false
-  };
-}
-
-function encodeSubmissionMeta(title, description) {
-  const t = (title || '').trim();
-  const d = (description || '').trim();
-  return d ? `TITLE:${t}\n---\n${d}` : `TITLE:${t}`;
+  return { file: null, localUrl: null, imageUrl: null, imagePath: null, cloudinaryPublicId: null, category: null, isColorGraded: false, title: '', description: '', saved: false };
 }
 
 function decodeSubmissionMeta(raw, explicitTitle = '') {
-  const cleanExplicit = (explicitTitle || '').trim();
-  if (!raw) return { title: cleanExplicit, description: '' };
+  const savedTitle = (explicitTitle || '').trim();
+  if (!raw) return { title: savedTitle, description: '' };
   if (raw.startsWith('TITLE:')) {
     const rest = raw.slice(6);
     const sepIdx = rest.indexOf('\n---\n');
     if (sepIdx !== -1) {
-      return {
-        title: cleanExplicit || rest.slice(0, sepIdx).trim(),
-        description: rest.slice(sepIdx + 5).trim()
-      };
+      return { title: savedTitle || rest.slice(0, sepIdx).trim(), description: rest.slice(sepIdx + 5).trim() };
     }
-    return { title: cleanExplicit || rest.trim(), description: '' };
+    return { title: savedTitle || rest.trim(), description: '' };
   }
-  return { title: cleanExplicit, description: raw };
+  return { title: savedTitle, description: raw };
 }
 
 /* ==========================================================================
@@ -76,6 +45,7 @@ const navLogoLink       = document.getElementById('nav-logo-link');
 const navPillContainer  = document.getElementById('nav-pill-container');
 const navPillIndicator  = document.getElementById('nav-pill-indicator');
 const navRadioHome      = document.getElementById('nav-radio-home');
+const navRadioAbout     = document.getElementById('nav-radio-about');
 const navRadioRules     = document.getElementById('nav-radio-rules');
 const navRadioDashboard = document.getElementById('nav-radio-dashboard');
 
@@ -124,11 +94,21 @@ const clockHours       = document.getElementById('clock-hours');
 const clockMinutes     = document.getElementById('clock-minutes');
 const clockSeconds     = document.getElementById('clock-seconds');
 const contributorsGrid = document.getElementById('contributors-grid');
+const instagramFab     = document.getElementById('instagram-fab');
 
 // Admin DOM
 const btnAdminLogout       = document.getElementById('btn-admin-logout');
 const adminResetRequests   = document.getElementById('admin-reset-requests');
 const adminSubmissionsGrid = document.getElementById('admin-submissions-grid');
+const judgingLightbox = document.getElementById('judging-lightbox');
+const lightboxImg = document.getElementById('lightbox-img');
+const lightboxStage = document.getElementById('lightbox-stage');
+const lightboxUser = document.getElementById('lightbox-user');
+const lightboxCategory = document.getElementById('lightbox-category');
+const lightboxEdited = document.getElementById('lightbox-edited');
+const lightboxTitle = document.getElementById('lightbox-title');
+const lightboxDesc = document.getElementById('lightbox-desc');
+const lightboxZoomBtn = document.getElementById('lightbox-zoom-btn');
 const adminRadioParticipants = document.getElementById('admin-radio-participants');
 const adminRadioAbuse        = document.getElementById('admin-radio-abuse');
 const adminTabIndicator      = document.getElementById('admin-tab-indicator');
@@ -140,9 +120,43 @@ const unbanIpInput           = document.getElementById('unban-ip-input');
 const btnUnbanIp             = document.getElementById('btn-unban-ip');
 const adminBannedList        = document.getElementById('admin-banned-list');
 const adminUnbannedList      = document.getElementById('admin-unbanned-list');
+const adminProfileEditForm   = document.getElementById('admin-profile-edit-form');
+const adminProfileEditStatus = document.getElementById('admin-profile-edit-status');
+const adminProfileEditSubmit = document.getElementById('admin-profile-edit-submit');
+const adminProfileTarget = document.getElementById('admin-profile-target');
+const adminProfileNewUsername = document.getElementById('admin-profile-new-username');
+const adminProfileNewEmail = document.getElementById('admin-profile-new-email');
 
 // Admin usernames (checked after resolving profile)
 const ADMIN_USERNAMES = new Set(['epicmaster__', 'kimi_admin', 'zenwarrior_admin']);
+
+adminProfileEditForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!ADMIN_USERNAMES.has((currentProfile?.username || '').toLowerCase())) {
+    adminProfileEditStatus.textContent = 'Only an administrator can edit account details.';
+    return;
+  }
+  adminProfileEditSubmit.disabled = true;
+  adminProfileEditSubmit.textContent = 'Saving…';
+  adminProfileEditStatus.textContent = '';
+  try {
+    const { data, error } = await supabase.functions.invoke('admin-update-profile', {
+      body: {
+        currentUsername: adminProfileTarget.value.trim(),
+        newUsername: adminProfileNewUsername.value.trim(),
+        email: adminProfileNewEmail.value.trim()
+      }
+    });
+    if (error || data?.error) throw new Error(data?.error || error.message || 'Could not update account.');
+    adminProfileEditStatus.textContent = `Updated ${data.username}.`;
+    adminProfileEditForm.reset();
+  } catch (error) {
+    adminProfileEditStatus.textContent = error.message || 'Could not update account.';
+  } finally {
+    adminProfileEditSubmit.disabled = false;
+    adminProfileEditSubmit.textContent = 'Save Account Details';
+  }
+});
 
 // Auth modal
 const authModal     = document.getElementById('auth-modal');
@@ -317,7 +331,7 @@ function initSubmissionClock() {
 }
 
 /* ==========================================================================
-   CONTRIBUTORS SCROLL ENTRANCE & AVATAR HYDRATION
+   CONTRIBUTORS SCROLL ENTRANCE
    ========================================================================== */
 function initContributorsSection() {
   if (contributorsGrid) {
@@ -338,28 +352,6 @@ function initContributorsSection() {
       contributorsGrid.classList.add('is-visible');
     }
 
-    // Hydrate matching profile pictures from Supabase profiles if available
-    supabase
-      .from('profiles')
-      .select('username, avatar_url')
-      .in('username', ['EPICmaster__', 'zenwarrior_ht3', 'chinmay.mathapaty'])
-      .then(({ data }) => {
-        if (!data) return;
-        for (const p of data) {
-          if (!p.avatar_url) continue;
-          const handle = p.username.toLowerCase();
-          const wrap = contributorsGrid.querySelector(`.contrib-avatar-wrap[data-ig-user="${handle}"]`);
-          if (!wrap) continue;
-          const img = wrap.querySelector('.contrib-avatar-img');
-          const initial = wrap.querySelector('.contrib-avatar-initial');
-          if (img) {
-            applyProgressiveImage(img, wrap, p.avatar_url, { variant: 'thumb', eager: false });
-            img.classList.remove('hidden');
-          }
-          if (initial) initial.classList.add('hidden');
-        }
-      })
-      .catch(() => {});
   }
 }
 
@@ -371,6 +363,7 @@ let lastActiveTab = 'home';
 function syncNavPill(tabName) {
   const map = {
     home: navRadioHome,
+    about: navRadioAbout,
     rules: navRadioRules,
     dashboard: navRadioDashboard,
     admin: navRadioDashboard
@@ -397,16 +390,13 @@ function updateNavPillIndicator() {
 function initNavIndicator() {
   updateNavPillIndicator();
   window.addEventListener('resize', updateNavPillIndicator);
-  if ('ResizeObserver' in window && navPillContainer) {
-    const ro = new ResizeObserver(updateNavPillIndicator);
-    ro.observe(navPillContainer);
-  }
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(updateNavPillIndicator);
   }
 }
 
 function initRulesScrollSpy() {
+  const aboutSection = document.getElementById('about');
   const overlayAnchor = document.getElementById('contest-overlay');
   const rulesSection  = document.getElementById('rules');
   if (!overlayAnchor || !('IntersectionObserver' in window)) return;
@@ -415,8 +405,9 @@ function initRulesScrollSpy() {
       if (homeView.classList.contains('hidden')) return;
       for (const entry of entries) {
         if (entry.isIntersecting) {
-          if (navRadioRules) navRadioRules.checked = true;
-        } else if (window.scrollY < (rulesSection?.offsetTop ?? overlayAnchor.offsetTop) - 180) {
+          const radio = entry.target.id === 'rules' ? navRadioRules : navRadioAbout;
+          if (radio) radio.checked = true;
+        } else if (window.scrollY < (aboutSection?.offsetTop ?? overlayAnchor.offsetTop) - 180) {
           if (navRadioHome) navRadioHome.checked = true;
         }
         updateNavPillIndicator();
@@ -424,6 +415,7 @@ function initRulesScrollSpy() {
     },
     { threshold: 0.15 }
   );
+  if (aboutSection) observer.observe(aboutSection);
   if (rulesSection) observer.observe(rulesSection);
 }
 
@@ -443,6 +435,11 @@ function showView(viewName) {
     homeView.classList.remove('hidden');
     syncNavPill('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    updateHeroScrollVisibility();
+  } else if (viewName === 'about') {
+    homeView.classList.remove('hidden');
+    syncNavPill('about');
+    setTimeout(() => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' }), 60);
     updateHeroScrollVisibility();
   } else if (viewName === 'rules') {
     homeView.classList.remove('hidden');
@@ -478,8 +475,25 @@ function showView(viewName) {
    ========================================================================== */
 navLogoLink?.addEventListener('click', e => { e.preventDefault(); showView('home'); });
 navRadioHome?.addEventListener('change', () => { if (navRadioHome.checked) showView('home'); });
+navRadioAbout?.addEventListener('change', () => { if (navRadioAbout.checked) showView('about'); });
 navRadioRules?.addEventListener('change', () => { if (navRadioRules.checked) showView('rules'); });
 navRadioDashboard?.addEventListener('change', () => { if (navRadioDashboard.checked) showView('dashboard'); });
+if (instagramFab) {
+  if (CONTEST_INSTAGRAM_URL) {
+    instagramFab.href = CONTEST_INSTAGRAM_URL;
+    instagramFab.target = '_blank';
+    instagramFab.rel = 'noopener noreferrer';
+    instagramFab.removeAttribute('aria-disabled');
+    instagramFab.removeAttribute('tabindex');
+    instagramFab.title = 'Visit the contest on Instagram';
+    instagramFab.classList.remove('is-unavailable');
+  } else {
+    instagramFab.addEventListener('click', event => event.preventDefault());
+    instagramFab.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') event.preventDefault();
+    });
+  }
+}
 btnOpenLogin?.addEventListener('keydown', e => {
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
@@ -597,14 +611,13 @@ btnForgotBack.addEventListener('click', () => {
 
 btnForgotSend.addEventListener('click', async () => {
   const username = forgotUsername?.value.trim();
-  if (!username) { showAlert('Please enter your username or email.'); return; }
+  if (!username) { showAlert('Please enter your username.'); return; }
 
   btnForgotSend.disabled = true;
   btnForgotSend.textContent = 'Sending…';
 
   try {
-    // Clean root URL without hash so Supabase recovery tokens (#access_token=...&type=recovery) parse cleanly
-    const redirectTo = `${window.location.origin}/`;
+    const redirectTo = window.location.origin + window.location.pathname + '#reset-password';
     const { data: fnData, error: fnErr } = await supabase.functions.invoke('request-password-reset', {
       body: { username, redirectTo }
     });
@@ -621,19 +634,20 @@ btnForgotSend.addEventListener('click', async () => {
       return;
     }
 
-    if (fnData?.hasRealEmail) {
-      if (!fnData.emailSentByFunction && fnData.email) {
-        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(fnData.email, { redirectTo });
-        if (resetErr) {
-          showAlert(resetErr.message);
-          return;
-        }
+    if (fnData?.hasRealEmail && fnData?.email) {
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(fnData.email, { redirectTo });
+      if (resetErr) {
+        showAlert(resetErr.message);
+        return;
       }
-      const targetHint = fnData.maskedEmail ? ` (${fnData.maskedEmail})` : '';
-      showAlert(`A password reset link has been sent to your email${targetHint}. Please check your inbox and spam folder.`, 'success');
+      showAlert(`Password reset link sent to your registered email${fnData.maskedEmail ? ` (${fnData.maskedEmail})` : ''}. Check your inbox and spam folder.`, 'success');
+    } else if (fnData?.hasRealEmail && fnData?.emailSentByFunction) {
+      showAlert(`Password reset link sent to your registered email${fnData.maskedEmail ? ` (${fnData.maskedEmail})` : ''}. Check your inbox and spam folder.`, 'success');
     } else {
-      const supportEmail = fnData?.adminEmail || ADMIN_SUPPORT_EMAIL;
-      showAlert(`No email is linked to this account. Your reset link has been sent to the admin — please ask the admin (${supportEmail}) for support.`, 'success');
+      const contact = fnData?.adminEmail || ADMIN_SUPPORT_EMAIL;
+      showAlert(fnData?.adminNotifiedByEmail
+        ? `No email is linked to your account. We sent your reset request to the admin. Please contact ${contact} for help.`
+        : `No email is linked to your account. Your request is recorded for the admin. Please contact ${contact} for help.`, 'success');
     }
   } catch (err) {
     showAlert(err.message || 'Something went wrong.');
@@ -784,25 +798,15 @@ resetForm?.addEventListener('submit', async e => {
     showResetAlert(error.message);
   } else {
     showResetAlert('Password updated! Redirecting…', 'success');
-    resetForm.reset();
-    try { history.replaceState(null, '', window.location.pathname); } catch {}
-    setTimeout(() => { showView('home'); }, 1600);
+    setTimeout(() => { showView('home'); }, 2000);
   }
   btnResetSubmit.disabled    = false;
   btnResetSubmit.textContent = 'Update Password';
 });
 
 function checkResetPasswordHash() {
-  const hash = window.location.hash || '';
-  const search = window.location.search || '';
-  if (hash.includes('error_code=otp_expired') || hash.includes('error=access_denied') || search.includes('error_code=otp_expired')) {
-    try { history.replaceState(null, '', window.location.pathname); } catch {}
-    openAuthModal('login');
-    loginForm.classList.add('hidden');
-    forgotPanel.classList.remove('hidden');
-    showAlert('Your password reset link has expired or was already used. Please request a new one.');
-    return;
-  }
+  // Supabase appends #access_token=... or type=recovery to the URL
+  const hash = window.location.hash;
   if (hash.includes('type=recovery') || hash.includes('type=password_reset')) {
     showView('reset');
   }
@@ -857,10 +861,9 @@ function updateUIForAuth(user, profile) {
     const initial = (profile.username || 'U').charAt(0).toUpperCase();
     if (userAvatarInitial) userAvatarInitial.textContent = initial;
 
-    // Show pfp image in nav if available (standardized Cloudinary thumbnail)
+    // Show pfp image in nav if available
     if (profile.avatar_url && navPfpImg) {
-      navPfpImg.decoding = 'async';
-      navPfpImg.src = getCloudinaryUrl(profile.avatar_url, 'thumb');
+      applyProgressiveImage(navPfpImg, userAvatarPill, profile.avatar_url, { variant: 'thumb', eager: true });
       navPfpImg.classList.remove('hidden');
       if (userAvatarInitial) userAvatarInitial.classList.add('hidden');
     } else {
@@ -888,7 +891,7 @@ function animateDashProfile() {
   // Set username
   if (dashUsernameDisplay) dashUsernameDisplay.textContent = currentProfile.username || 'Contestant';
 
-  // Set pfp with progressive blur-up / standardized Cloudinary thumbnail
+  // Set pfp
   if (currentProfile.avatar_url && dashPfpImg) {
     applyProgressiveImage(dashPfpImg, dashPfpWrap, currentProfile.avatar_url, { variant: 'thumb', eager: true });
     dashPfpImg.classList.remove('hidden');
@@ -913,7 +916,7 @@ function animateDashProfile() {
 }
 
 /* ==========================================================================
-   PROFILE PICTURE UPLOAD (Cloudinary)
+   PROFILE PICTURE UPLOAD
    ========================================================================== */
 dashPfpWrap?.addEventListener('click', () => dashPfpInput?.click());
 
@@ -921,62 +924,47 @@ dashPfpInput?.addEventListener('change', async e => {
   const file = e.target.files?.[0];
   if (!file) return;
 
-  try {
-    validateImageFile(file);
-  } catch (valErr) {
-    showToast(valErr.message || 'Invalid image file.', true);
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    showSizeError('Choose a JPEG, PNG, or WebP profile photo. GIF uploads are disabled.');
     dashPfpInput.value = '';
     return;
   }
 
   // Instant local preview
   const localUrl = URL.createObjectURL(file);
-  if (dashPfpImg) { dashPfpImg.src = localUrl; dashPfpImg.classList.remove('hidden'); dashPfpImg.classList.add('is-img-loaded'); }
+  if (dashPfpImg) { dashPfpImg.src = localUrl; dashPfpImg.classList.remove('hidden'); }
   if (dashPfpPlaceholder) dashPfpPlaceholder.style.display = 'none';
 
   try {
-    const { secureUrl, publicId } = await uploadToCloudinary(file);
-
-    const { error: dbErr } = await supabase
-      .from('profiles')
-      .update({
-        avatar_url: secureUrl,
-        cloudinary_public_id: publicId || null,
-        avatar_path: null
-      })
-      .eq('id', currentUser.id);
-
-    if (dbErr) throw dbErr;
-
-    currentProfile.avatar_url = secureUrl;
-    currentProfile.cloudinary_public_id = publicId || null;
+    const uploaded = await uploadToCloudinary(file);
+    const { error: profileErr } = await supabase.from('profiles').update({
+      avatar_url: uploaded.secureUrl,
+      avatar_path: null,
+      cloudinary_public_id: uploaded.publicId
+    }).eq('id', currentUser.id);
+    if (profileErr) throw profileErr;
+    currentProfile.avatar_url = uploaded.secureUrl;
     currentProfile.avatar_path = null;
+    currentProfile.cloudinary_public_id = uploaded.publicId;
 
+    if (dashPfpImg) applyProgressiveImage(dashPfpImg, dashPfpWrap, uploaded.secureUrl, { variant: 'thumb', eager: true });
     // Update nav pfp too
-    if (navPfpImg) {
-      navPfpImg.src = getCloudinaryUrl(secureUrl, 'thumb');
-      navPfpImg.classList.remove('hidden');
-    }
+    if (navPfpImg) { applyProgressiveImage(navPfpImg, userAvatarPill, uploaded.secureUrl, { variant: 'thumb', eager: true }); navPfpImg.classList.remove('hidden'); }
     if (userAvatarInitial) userAvatarInitial.classList.add('hidden');
 
     showToast('Profile photo updated!');
   } catch (err) {
-    if (err?.code === 'SIZE_LIMIT') {
-      showSizeError(err.message);
-    } else {
-      showToast('Upload failed: ' + (err.message || 'unknown error'), true);
-    }
+    showToast('Upload failed: ' + (err.message || 'unknown error'), true);
     // Revert preview
     if (currentProfile?.avatar_url) {
-      applyProgressiveImage(dashPfpImg, dashPfpWrap, currentProfile.avatar_url, { variant: 'thumb', eager: true });
+      if (dashPfpImg) applyProgressiveImage(dashPfpImg, dashPfpWrap, currentProfile.avatar_url, { variant: 'thumb', eager: true });
     } else {
       if (dashPfpImg) dashPfpImg.classList.add('hidden');
       if (dashPfpPlaceholder) dashPfpPlaceholder.style.display = 'flex';
     }
-  } finally {
-    URL.revokeObjectURL(localUrl);
-    dashPfpInput.value = '';
   }
+  URL.revokeObjectURL(localUrl);
+  dashPfpInput.value = '';
 });
 
 /* ==========================================================================
@@ -1003,12 +991,10 @@ function renderCurrentSlide() {
   // Photo display
   if (slide.localUrl || slide.imageUrl) {
     photoEmpty.classList.add('hidden');
+    if (slide.localUrl) photoPreview.src = slide.localUrl;
+    else applyProgressiveImage(photoPreview, photoSlot, slide.imageUrl, { variant: 'full', eager: true });
     photoPreview.classList.remove('hidden');
     photoSlot.classList.add('has-photo');
-    applyProgressiveImage(photoPreview, photoSlot, slide.localUrl || slide.imageUrl, {
-      variant: 'full',
-      eager: true
-    });
 
     // Settings
     photoSettings.classList.remove('hidden');
@@ -1023,7 +1009,7 @@ function renderCurrentSlide() {
   } else {
     photoEmpty.classList.remove('hidden');
     photoPreview.classList.add('hidden');
-    applyProgressiveImage(photoPreview, photoSlot, null);
+    photoPreview.src = '';
     photoSlot.classList.remove('has-photo');
     photoSettings.classList.add('hidden');
   }
@@ -1084,10 +1070,8 @@ photoInput.addEventListener('change', e => {
   const file = e.target.files?.[0];
   if (!file) return;
 
-  try {
-    validateImageFile(file);
-  } catch (valErr) {
-    showToast(valErr.message || 'Invalid image file.', true);
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    showSizeError('Choose a JPEG, PNG, or WebP photo. GIF uploads are disabled.');
     photoInput.value = '';
     return;
   }
@@ -1100,10 +1084,9 @@ photoInput.addEventListener('change', e => {
     ...createEmptySlide(),
     file,
     localUrl: URL.createObjectURL(file),
-    // Keep existing server refs until overwritten on save
+    // Keep imageUrl/imagePath from server if exists (will overwrite on save)
     imageUrl:  slides[currentSlide].imageUrl,
-    imagePath: slides[currentSlide].imagePath,
-    cloudinaryPublicId: slides[currentSlide].cloudinaryPublicId
+    imagePath: slides[currentSlide].imagePath
   };
 
   renderCurrentSlide();
@@ -1186,7 +1169,7 @@ photoDesc.addEventListener('input', () => {
 });
 
 /* ==========================================================================
-   SAVE & DELETE PHOTO (Cloudinary + Supabase Metadata)
+   SAVE & DELETE PHOTO (Supabase)
    ========================================================================== */
 savePhotoBtn.addEventListener('click', () => saveSlide(currentSlide));
 deletePhotoBtn?.addEventListener('click', () => deleteSlide(currentSlide));
@@ -1247,45 +1230,44 @@ async function saveSlide(idx) {
   setDashLoading(true);
 
   try {
-    let imageUrl = slide.imageUrl;
-    let cloudinaryPublicId = slide.cloudinaryPublicId || null;
+    let imageUrl  = slide.imageUrl;
+    let cloudinaryPublicId = slide.cloudinaryPublicId;
 
-    // Upload new file directly to Cloudinary if changed
+    // Upload new file if changed
     if (slide.file) {
       const uploaded = await uploadToCloudinary(slide.file);
       imageUrl = uploaded.secureUrl;
-      cloudinaryPublicId = uploaded.publicId || null;
+      cloudinaryPublicId = uploaded.publicId;
     }
 
-    // Upsert into submissions with slot (store title + description cleanly)
+    // Upsert into submissions with slot (title + optional description encoded cleanly)
     const { error: dbErr } = await supabase.from('submissions').upsert({
-      user_id:              currentUser.id,
-      slot:                 idx + 1,
-      image_url:            imageUrl,
-      image_path:           null,
+      user_id:         currentUser.id,
+      slot:            idx + 1,
+      image_url:       imageUrl,
+      image_path:      slide.file ? null : slide.imagePath,
       cloudinary_public_id: cloudinaryPublicId,
-      category:             slide.category,
-      is_color_graded:      slide.isColorGraded,
-      title:                slide.title.trim(),
-      description:          encodeSubmissionMeta(slide.title, slide.description)
+      category:        slide.category,
+      is_color_graded: slide.isColorGraded,
+      title:            slide.title.trim(),
+      description:     slide.description.trim()
     }, { onConflict: 'user_id,slot' });
 
     if (dbErr) throw dbErr;
 
     // Update state
-    slides[idx].imageUrl           = imageUrl;
-    slides[idx].imagePath          = null;
+    slides[idx].imageUrl  = imageUrl;
+    slides[idx].imagePath = null;
     slides[idx].cloudinaryPublicId = cloudinaryPublicId;
-    slides[idx].file               = null; // clear local file ref
-    slides[idx].saved              = true;
+    if (slides[idx].localUrl) URL.revokeObjectURL(slides[idx].localUrl);
+    slides[idx].localUrl = null;
+    slides[idx].file      = null;    // clear local file ref
+    slides[idx].saved     = true;
+    renderCurrentSlide();
 
     showToast('Photo saved!');
   } catch (err) {
-    if (err?.code === 'SIZE_LIMIT') {
-      showSizeError(err.message);
-    } else {
-      showToast('Save failed: ' + (err.message || 'unknown error'), true);
-    }
+    showToast('Save failed: ' + (err.message || 'unknown error'), true);
   } finally {
     setDashLoading(false);
     savePhotoBtn.disabled = false;
@@ -1299,29 +1281,27 @@ async function autoSaveSlide(idx) {
   if (!slide.file && !slide.imageUrl) return;
   if (!slide.category || !slide.title || !slide.title.trim()) return;
   try {
-    let imageUrl = slide.imageUrl;
-    let cloudinaryPublicId = slide.cloudinaryPublicId || null;
+    let imageUrl  = slide.imageUrl;
+    let cloudinaryPublicId = slide.cloudinaryPublicId;
     if (slide.file) {
       const uploaded = await uploadToCloudinary(slide.file);
       imageUrl = uploaded.secureUrl;
-      cloudinaryPublicId = uploaded.publicId || null;
+      cloudinaryPublicId = uploaded.publicId;
     }
     await supabase.from('submissions').upsert({
-      user_id: currentUser.id,
-      slot: idx + 1,
-      image_url: imageUrl,
-      image_path: null,
-      cloudinary_public_id: cloudinaryPublicId,
-      category: slide.category,
-      is_color_graded: slide.isColorGraded,
+      user_id: currentUser.id, slot: idx + 1,
+      image_url: imageUrl, image_path: slide.file ? null : slide.imagePath, cloudinary_public_id: cloudinaryPublicId,
+      category: slide.category, is_color_graded: slide.isColorGraded,
       title: slide.title.trim(),
-      description: encodeSubmissionMeta(slide.title, slide.description)
+      description: slide.description.trim()
     }, { onConflict: 'user_id,slot' });
-    slides[idx].imageUrl = imageUrl;
+    slides[idx].imageUrl  = imageUrl;
     slides[idx].imagePath = null;
     slides[idx].cloudinaryPublicId = cloudinaryPublicId;
-    slides[idx].file = null;
-    slides[idx].saved = true;
+    if (slides[idx].file && slides[idx].localUrl) URL.revokeObjectURL(slides[idx].localUrl);
+    slides[idx].localUrl = null;
+    slides[idx].file      = null;
+    slides[idx].saved     = true;
   } catch {}
 }
 
@@ -1347,16 +1327,16 @@ async function loadExistingSubmissions() {
       if (idx < 0 || idx >= SLIDE_COUNT) continue;
       const decoded = decodeSubmissionMeta(sub.description, sub.title);
       slides[idx] = {
-        file:               null,
-        localUrl:           null,
-        imageUrl:           sub.image_url,
-        imagePath:          sub.image_path,
+        file:          null,
+        localUrl:      null,
+        imageUrl:      sub.image_url,
+        imagePath:     sub.image_path,
         cloudinaryPublicId: sub.cloudinary_public_id || null,
-        category:           LEGACY_TAG_MAP[sub.category] || sub.category,
-        isColorGraded:      sub.is_color_graded,
-        title:              decoded.title,
-        description:        decoded.description,
-        saved:              true
+        category:      sub.category,
+        isColorGraded: sub.is_color_graded,
+        title:         decoded.title,
+        description:   decoded.description,
+        saved:         true
       };
     }
 
@@ -1460,81 +1440,40 @@ async function loadAdminResetRequests() {
   } catch {}
 }
 
-/* ==========================================================================
-   CONTEST JUDGING LIGHTBOX (Full-Screen High-Res View)
-   ========================================================================== */
-const judgingLightbox  = document.getElementById('judging-lightbox');
-const lightboxStage    = document.getElementById('lightbox-stage');
-const lightboxImg      = document.getElementById('lightbox-img');
-const lightboxUser     = document.getElementById('lightbox-user');
-const lightboxCategory = document.getElementById('lightbox-category');
-const lightboxEdited   = document.getElementById('lightbox-edited');
-const lightboxTitle    = document.getElementById('lightbox-title');
-const lightboxDesc     = document.getElementById('lightbox-desc');
-const lightboxZoomBtn  = document.getElementById('lightbox-zoom-btn');
-const lightboxCloseBtn = document.getElementById('lightbox-close-btn');
-
-let lightboxCurrentUrl = '';
-let lightboxZoomed = false;
-
-function openJudgingLightbox({ imageUrl, username, category, isColorGraded, title, description }) {
+function openJudgingLightbox(submission, profile, decoded) {
   if (!judgingLightbox || !lightboxImg) return;
-  lightboxCurrentUrl = imageUrl;
-  lightboxZoomed = false;
-  lightboxStage?.classList.remove('is-zoomed');
-  if (lightboxZoomBtn) {
-    lightboxZoomBtn.textContent = '100% Quality';
-    lightboxZoomBtn.classList.remove('active');
-  }
-
-  if (lightboxUser) lightboxUser.textContent = `@${username || 'Contestant'}`;
-  if (lightboxCategory) lightboxCategory.textContent = category || '';
-  if (lightboxEdited) lightboxEdited.classList.toggle('hidden', !isColorGraded);
-  if (lightboxTitle) lightboxTitle.textContent = title || 'Untitled';
-  if (lightboxDesc) {
-    if (description) {
-      lightboxDesc.textContent = description;
-      lightboxDesc.classList.remove('hidden');
-    } else {
-      lightboxDesc.textContent = '';
-      lightboxDesc.classList.add('hidden');
-    }
-  }
-
+  lightboxUser.textContent = `@${profile?.username || 'photographer'}`;
+  lightboxCategory.textContent = submission.category || 'Photo';
+  lightboxEdited.classList.toggle('hidden', !submission.is_color_graded);
+  lightboxTitle.textContent = decoded.title || submission.category || '';
+  lightboxDesc.textContent = decoded.description || '';
+  lightboxDesc.classList.toggle('hidden', !decoded.description);
+  lightboxZoomBtn.dataset.url = submission.image_url;
+  lightboxZoomBtn.dataset.inspect = 'false';
+  lightboxZoomBtn.textContent = 'Inspect at 100%';
+  lightboxImg.alt = decoded.title || `${submission.category || 'Contest'} photo by ${profile?.username || 'photographer'}`;
+  applyProgressiveImage(lightboxImg, lightboxStage, submission.image_url, { variant: 'full', eager: true });
   judgingLightbox.classList.remove('hidden');
-  applyProgressiveImage(lightboxImg, lightboxStage, imageUrl, { variant: 'full', eager: true });
+  document.body.classList.add('lightbox-open');
 }
 
 function closeJudgingLightbox() {
-  if (!judgingLightbox) return;
-  judgingLightbox.classList.add('hidden');
-  lightboxCurrentUrl = '';
-  lightboxZoomed = false;
-  lightboxStage?.classList.remove('is-zoomed');
-  applyProgressiveImage(lightboxImg, lightboxStage, null);
+  judgingLightbox?.classList.add('hidden');
+  document.body.classList.remove('lightbox-open');
 }
 
+document.getElementById('lightbox-close-btn')?.addEventListener('click', closeJudgingLightbox);
+judgingLightbox?.addEventListener('click', event => { if (event.target === judgingLightbox) closeJudgingLightbox(); });
 lightboxZoomBtn?.addEventListener('click', () => {
-  if (!lightboxCurrentUrl || !lightboxImg) return;
-  lightboxZoomed = !lightboxZoomed;
-  lightboxStage?.classList.toggle('is-zoomed', lightboxZoomed);
-  lightboxZoomBtn.classList.toggle('active', lightboxZoomed);
-  lightboxZoomBtn.textContent = lightboxZoomed ? 'Fit Screen' : '100% Quality';
-  applyProgressiveImage(lightboxImg, lightboxStage, lightboxCurrentUrl, {
-    variant: lightboxZoomed ? 'zoom' : 'full',
-    eager: true
-  });
-});
-
-lightboxCloseBtn?.addEventListener('click', closeJudgingLightbox);
-judgingLightbox?.addEventListener('click', e => {
-  if (e.target === judgingLightbox) closeJudgingLightbox();
-});
-window.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && judgingLightbox && !judgingLightbox.classList.contains('hidden')) {
-    closeJudgingLightbox();
+  const inspect = lightboxZoomBtn.dataset.inspect !== 'true';
+  lightboxZoomBtn.dataset.inspect = String(inspect);
+  lightboxZoomBtn.textContent = inspect ? 'Fit to screen' : 'Inspect at 100%';
+  if (lightboxZoomBtn.dataset.url) {
+    lightboxImg.src = getCloudinaryUrl(lightboxZoomBtn.dataset.url, inspect ? 'inspect' : 'full');
+    lightboxImg.classList.toggle('is-inspecting', inspect);
   }
 });
+window.addEventListener('keydown', event => { if (event.key === 'Escape' && !judgingLightbox?.classList.contains('hidden')) closeJudgingLightbox(); });
 
 async function loadAdminData() {
   loadAdminResetRequests();
@@ -1545,7 +1484,7 @@ async function loadAdminData() {
     const { data, error } = await supabase
       .from('submissions')
       .select(`
-        id, user_id, slot, image_url, image_path, cloudinary_public_id, category, is_color_graded, title, description, created_at,
+        id, user_id, slot, image_url, image_path, cloudinary_public_id, category, is_color_graded, description, created_at,
         profiles ( username, email, ip_address, avatar_url )
       `)
       .order('created_at', { ascending: false });
@@ -1582,8 +1521,9 @@ async function loadAdminData() {
       if (profile?.avatar_url) {
         const img = document.createElement('img');
         img.className = 'admin-avatar-img';
+        applyProgressiveImage(img, avatarWrap, profile.avatar_url, { variant: 'thumb' });
         img.alt = profile?.username || '';
-        applyProgressiveImage(img, avatarWrap, profile.avatar_url, { variant: 'thumb', eager: false });
+        img.loading = 'lazy';
         avatarWrap.appendChild(img);
       } else {
         const initial = document.createElement('span');
@@ -1641,40 +1581,28 @@ async function loadAdminData() {
         const item = document.createElement('div');
         item.className = 'admin-photo-item';
         const decoded = decodeSubmissionMeta(sub.description, sub.title);
-        const displayCategory = LEGACY_TAG_MAP[sub.category] || sub.category;
         const titleTxt = decoded.title ? `${decoded.title} · ` : '';
-
-        const thumbWrap = document.createElement('div');
-        thumbWrap.className = 'admin-photo-thumb-wrap';
 
         const thumb = document.createElement('img');
         thumb.className = 'admin-photo-thumb';
-        thumb.alt = decoded.title || displayCategory;
-        applyProgressiveImage(thumb, thumbWrap, sub.image_url, { variant: 'thumb', eager: false });
-        thumbWrap.appendChild(thumb);
-
-        thumbWrap.addEventListener('click', () => {
-          openJudgingLightbox({
-            imageUrl: sub.image_url,
-            username: profile?.username || 'Unknown',
-            category: displayCategory,
-            isColorGraded: sub.is_color_graded,
-            title: decoded.title,
-            description: decoded.description
-          });
-        });
+        applyProgressiveImage(thumb, item, sub.image_url, { variant: 'thumb' });
+        thumb.alt = sub.category;
+        thumb.loading = 'lazy';
+        thumb.decoding = 'async';
+        thumb.addEventListener('click', () => openJudgingLightbox(sub, profile, decoded));
 
         const label = document.createElement('span');
         label.className = 'admin-photo-label';
-        label.textContent = `${titleTxt}${displayCategory}${sub.is_color_graded ? ' · Edited' : ''}`;
+        label.textContent = `${titleTxt}${sub.category}${sub.is_color_graded ? ' · Edited' : ''}`;
 
         const delBtn = document.createElement('button');
         delBtn.className = 'admin-delete-btn';
         delBtn.dataset.id = sub.id;
+        delBtn.dataset.path = sub.image_path || '';
         delBtn.title = 'Delete';
         delBtn.textContent = '✕';
 
-        item.appendChild(thumbWrap);
+        item.appendChild(thumb);
         item.appendChild(label);
         item.appendChild(delBtn);
         photosRow.appendChild(item);
@@ -1685,11 +1613,10 @@ async function loadAdminData() {
       adminSubmissionsGrid.appendChild(card);
     }
 
-    // Delete button listeners (database metadata removal)
+    // Delete button listeners
     adminSubmissionsGrid.querySelectorAll('.admin-delete-btn').forEach(btn => {
-      btn.addEventListener('click', async e => {
-        e.stopPropagation();
-        const id = btn.dataset.id;
+      btn.addEventListener('click', async () => {
+        const id   = btn.dataset.id;
         if (!confirm('Delete this submission?')) return;
         btn.disabled = true;
         try {
