@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -75,9 +75,9 @@ export type Database = {
           cloudinary_public_id: string | null
           category: SubmissionCategory
           is_color_graded: boolean
+          image_layout: 'portrait' | 'landscape'
           title: string | null
           description: string | null
-          votes_count: number
           created_at: string
           updated_at: string
         }
@@ -90,9 +90,9 @@ export type Database = {
           cloudinary_public_id?: string | null
           category: SubmissionCategory
           is_color_graded?: boolean
+          image_layout?: 'portrait' | 'landscape'
           title?: string | null
           description?: string | null
-          votes_count?: number
           created_at?: string
           updated_at?: string
         }
@@ -105,9 +105,9 @@ export type Database = {
           cloudinary_public_id?: string | null
           category?: SubmissionCategory
           is_color_graded?: boolean
+          image_layout?: 'portrait' | 'landscape'
           title?: string | null
           description?: string | null
-          votes_count?: number
           created_at?: string
           updated_at?: string
         }
@@ -133,10 +133,6 @@ export type Database = {
       get_email_by_username: {
         Args: { p_username: string }
         Returns: string | null
-      }
-      increment_submission_votes: {
-        Args: { p_submission_id: string }
-        Returns: number
       }
     }
     Enums: {

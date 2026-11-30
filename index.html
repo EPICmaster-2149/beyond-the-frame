@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Beyond The Frame — Photography Contest</title>
+    <title>Beyond The Frame - Photography Contest</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -151,8 +151,9 @@
         <!-- Scroll spacer matching initial hero height before folder overlay -->
         <section id="home" class="hero-spacer" aria-hidden="true"></section>
 
+
         <!-- Main Overlay Layer (Dark grayish semi-transparent folder sheet) -->
-        <section id="contest-overlay" class="rules-overlay-wrapper">
+<section id="contest-overlay" class="rules-overlay-wrapper">
           <!-- Clean Folder top-left protruding tab -->
           <div class="folder-tab-row" aria-hidden="true">
             <div class="folder-tab-ear"></div>
@@ -165,7 +166,6 @@
 
           <div class="rules-overlay-body">
             <div class="rules-inner">
-              <!-- WHAT IS THIS? -->
               <section id="about" class="overlay-section about-section">
                 <div class="rules-heading-wrap">
                   <span class="rules-watermark" aria-hidden="true">ABOUT</span>
@@ -202,6 +202,7 @@
                 </div>
               </section>
 
+
               <!-- RULES AND GUIDELINES -->
               <section id="rules" class="overlay-section rules-anchor-section">
                 <div class="rules-heading-wrap">
@@ -232,32 +233,19 @@
                             <div class="tags-vertical-list">
                               <div class="tag-row">
                                 <span class="tag-chip">Nature</span>
-                                <p class="tag-desc">Natural landscapes, clouds, trees, etc.</p>
+                                <p class="tag-desc">Landscapes, trees, and other natural scenes.</p>
                               </div>
                               <div class="tag-row">
                                 <span class="tag-chip">Astrophotography</span>
                                 <p class="tag-desc">Night sky, moon, night-themed pics</p>
                               </div>
-                              <div class="tag-row">
-                                <span class="tag-chip">Urban Theme</span>
-                                <p class="tag-desc">City landscapes and city-vibed pics</p>
-                              </div>
-                              <div class="tag-row">
-                                <span class="tag-chip">Structures</span>
-                                <p class="tag-desc">Monuments and ancient artifacts pics</p>
-                              </div>
-                              <div class="tag-row">
-                                <span class="tag-chip">Miniature</span>
-                                <p class="tag-desc">Macro and indoor pics</p>
-                              </div>
+                              <div class="tag-row"><span class="tag-chip">Urban style</span><p class="tag-desc">Street scenes, city life, and modern urban moments.</p></div>
+                              <div class="tag-row"><span class="tag-chip">Miniature</span><p class="tag-desc">Small-scale subjects, macro details, or scenes that create a miniature-world effect.</p></div>
+                              <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings, bridges, and other human-made structures.</p></div>
                               <div class="tag-row">
                                 <span class="tag-chip">Portraits</span>
                                 <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
                               </div>
-                              <div class="tag-row"><span class="tag-chip">Clouds</span><p class="tag-desc">Cloud formations and atmospheric skies</p></div>
-                              <div class="tag-row"><span class="tag-chip">Urban</span><p class="tag-desc">City streets and urban scenes</p></div>
-                              <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings and architectural details</p></div>
-                              <div class="tag-row"><span class="tag-chip">Miniatures</span><p class="tag-desc">Small-scale and miniature scenes</p></div>
                             </div>
                           </div>
                         </div>
@@ -290,7 +278,7 @@
                       <li class="rule-item">
                         <div class="rule-number">2</div>
                         <div class="rule-body">
-                          <p class="rule-text">Don't edit the images or use too much colour grading — let it be similar to the original</p>
+                          <p class="rule-text">Don't over-edit or heavily colour grade photos; keep them close to the original.</p>
                         </div>
                       </li>
 
@@ -427,14 +415,10 @@
                 <div class="tags-selector" id="tags-selector">
                   <button class="tag-btn" data-tag="Nature">Nature</button>
                   <button class="tag-btn" data-tag="Astrophotography">Astrophotography</button>
-                  <button class="tag-btn" data-tag="Urban Theme">Urban Theme</button>
-                  <button class="tag-btn" data-tag="Structures">Structures</button>
-                  <button class="tag-btn" data-tag="Miniature">Miniature</button>
                   <button class="tag-btn" data-tag="Portraits">Portraits</button>
-                  <button class="tag-btn" data-tag="Clouds">Clouds</button>
-                  <button class="tag-btn" data-tag="Urban">Urban</button>
+                  <button class="tag-btn" data-tag="Urban style">Urban style</button>
+                  <button class="tag-btn" data-tag="Miniature">Miniature</button>
                   <button class="tag-btn" data-tag="Structure">Structure</button>
-                  <button class="tag-btn" data-tag="Miniatures">Miniatures</button>
                 </div>
               </div>
 
@@ -443,6 +427,10 @@
                   <input type="checkbox" id="cg-check" class="cg-checkbox" />
                   <span class="cg-text">Colour graded</span>
                 </label>
+                <div class="photo-layout-options" role="radiogroup" aria-label="Photo layout">
+                  <label class="cg-label"><input type="radio" name="photo-layout" value="portrait" class="cg-checkbox" required /><span class="cg-text">Portrait</span></label>
+                  <label class="cg-label"><input type="radio" name="photo-layout" value="landscape" class="cg-checkbox" required /><span class="cg-text">Landscape</span></label>
+                </div>
               </div>
 
               <div class="settings-section">
@@ -451,7 +439,7 @@
                   type="text"
                   id="photo-title"
                   class="title-input"
-                  placeholder="Enter a title…"
+                  placeholder="Enter a title..."
                   maxlength="120"
                   required
                 />
@@ -459,7 +447,7 @@
 
               <div class="settings-section">
                 <label class="desc-label" for="photo-desc">Description <span class="optional-hint">(optional)</span></label>
-                <textarea id="photo-desc" class="desc-input" placeholder="Tell us about this photo…" rows="4"></textarea>
+                <textarea id="photo-desc" class="desc-input" placeholder="Tell us about this photo..." rows="4"></textarea>
               </div>
 
               <div class="photo-actions-row">
@@ -566,32 +554,19 @@
                         <div class="tags-vertical-list">
                           <div class="tag-row">
                             <span class="tag-chip">Nature</span>
-                            <p class="tag-desc">Natural landscapes, clouds, trees, etc.</p>
+                            <p class="tag-desc">Landscapes, trees, and other natural scenes.</p>
                           </div>
                           <div class="tag-row">
                             <span class="tag-chip">Astrophotography</span>
                             <p class="tag-desc">Night sky, moon, night-themed pics</p>
                           </div>
-                          <div class="tag-row">
-                            <span class="tag-chip">Urban Theme</span>
-                            <p class="tag-desc">City landscapes and city-vibed pics</p>
-                          </div>
-                          <div class="tag-row">
-                            <span class="tag-chip">Structures</span>
-                            <p class="tag-desc">Monuments and ancient artifacts pics</p>
-                          </div>
-                          <div class="tag-row">
-                            <span class="tag-chip">Miniature</span>
-                            <p class="tag-desc">Macro and indoor pics</p>
-                          </div>
+                          <div class="tag-row"><span class="tag-chip">Urban style</span><p class="tag-desc">Street scenes, city life, and modern urban moments.</p></div>
+                          <div class="tag-row"><span class="tag-chip">Miniature</span><p class="tag-desc">Small-scale subjects, macro details, or scenes that create a miniature-world effect.</p></div>
+                          <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings, bridges, and other human-made structures.</p></div>
                           <div class="tag-row">
                             <span class="tag-chip">Portraits</span>
                             <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
                           </div>
-                          <div class="tag-row"><span class="tag-chip">Clouds</span><p class="tag-desc">Cloud formations and atmospheric skies</p></div>
-                          <div class="tag-row"><span class="tag-chip">Urban</span><p class="tag-desc">City streets and urban scenes</p></div>
-                          <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings and architectural details</p></div>
-                          <div class="tag-row"><span class="tag-chip">Miniatures</span><p class="tag-desc">Small-scale and miniature scenes</p></div>
                         </div>
                       </div>
                     </div>
@@ -623,7 +598,7 @@
                   <li class="rule-item">
                     <div class="rule-number">2</div>
                     <div class="rule-body">
-                      <p class="rule-text">Don't edit the images or use too much colour grading — let it be similar to the original</p>
+                      <p class="rule-text">Don't over-edit or heavily colour grade photos; keep them close to the original.</p>
                     </div>
                   </li>
 
@@ -672,12 +647,19 @@
               <input type="radio" name="admin-tab" id="admin-radio-abuse" value="abuse" class="admin-radio-hidden" />
               <span class="admin-tab-text">Admin Abuse</span>
             </label>
+            <label class="admin-tab-label">
+              <input type="radio" name="admin-tab" id="admin-radio-notifications" value="notifications" class="admin-radio-hidden" />
+              <span class="admin-tab-text">Notifications</span>
+            </label>
           </div>
+        </div>
+
+        <div class="admin-tab-content hidden" id="admin-tab-notifications">
+          <div class="admin-reset-requests" id="admin-reset-requests"></div>
         </div>
 
         <!-- PARTICIPANTS TAB CONTENT -->
         <div class="admin-tab-content" id="admin-tab-participants">
-          <div class="admin-reset-requests hidden" id="admin-reset-requests"></div>
           <div class="admin-submissions-grid" id="admin-submissions-grid">
             <div class="uiv-loader-wrap" id="admin-loading" aria-live="polite">
               <div class="uiv-loader">
@@ -695,7 +677,7 @@
             <!-- Edit participant account details -->
             <form class="admin-abuse-section admin-profile-edit" id="admin-profile-edit-form">
               <h2 class="admin-abuse-heading">Edit Participant Account</h2>
-              <p class="admin-abuse-desc">Update a participant’s username or add/change the email used for password recovery.</p>
+              <p class="admin-abuse-desc">Update a participant's username or recovery email.</p>
               <label class="admin-edit-label" for="admin-profile-target">Current username</label>
               <input type="text" id="admin-profile-target" class="round-input admin-ip-input" placeholder="Username to find" minlength="3" maxlength="30" required autocomplete="off" />
               <div class="admin-profile-edit-fields">
@@ -791,7 +773,7 @@
             <input type="text" id="reg-username" class="round-input" placeholder="Username" required minlength="3" maxlength="30" autocomplete="username" />
           </div>
           <div class="input-group">
-            <input type="email" id="reg-email" class="round-input" placeholder="Email (optional — for password recovery)" autocomplete="email" />
+            <input type="email" id="reg-email" class="round-input" placeholder="Email (optional - for password recovery)" autocomplete="email" />
           </div>
           <div class="input-group">
             <input type="password" id="reg-password" class="round-input" placeholder="Password (min 6 chars)" required minlength="6" autocomplete="new-password" />
@@ -841,7 +823,7 @@
             <input type="text" id="forgot-username" class="round-input" placeholder="Username or email" autocomplete="username" />
           </div>
           <div class="modal-actions">
-            <button type="button" class="btn btn-cancel" id="btn-forgot-back">← Back</button>
+            <button type="button" class="btn btn-cancel" id="btn-forgot-back">Back</button>
             <button type="button" class="btn btn-submit" id="btn-forgot-send">Send Link</button>
           </div>
         </div>
@@ -854,29 +836,26 @@
     <!-- SIZE ERROR POPUP -->
     <div class="modal-backdrop hidden" id="size-error-modal">
       <div class="modal-card size-error-card" role="alertdialog">
-        <p class="size-error-icon">⚠️</p>
+        <p class="size-error-icon">!</p>
         <h3 class="size-error-title">File Too Large</h3>
         <p class="size-error-msg" id="size-error-msg">The selected file exceeds the maximum allowed size.</p>
         <button class="btn btn-submit" id="btn-size-error-ok">Got it</button>
       </div>
     </div>
 
-    <!-- Admin judging full-view modal -->
+    <!-- Post viewer -->
     <div class="modal-backdrop lightbox-backdrop hidden" id="judging-lightbox" role="dialog" aria-modal="true" aria-label="Contest photo full view">
       <div class="lightbox-card">
         <div class="lightbox-topbar">
           <div class="lightbox-meta-head">
-            <span class="lightbox-user" id="lightbox-user">@photographer</span>
-            <span class="lightbox-badge" id="lightbox-category">Category</span>
             <span class="lightbox-badge lightbox-badge-edited hidden" id="lightbox-edited">Edited</span>
           </div>
           <div class="lightbox-controls">
-            <button type="button" class="lightbox-btn" id="lightbox-zoom-btn">Inspect at 100%</button>
-            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close">×</button>
+            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close"><span aria-hidden="true">&times;</span></button>
           </div>
         </div>
-        <div class="lightbox-stage" id="lightbox-stage"><img class="lightbox-img" id="lightbox-img" alt="Submission full view" decoding="async" /></div>
-        <div class="lightbox-caption"><h3 class="lightbox-title" id="lightbox-title"></h3><p class="lightbox-desc hidden" id="lightbox-desc"></p></div>
+        <div class="lightbox-stage" id="lightbox-stage"><img class="lightbox-img" id="lightbox-img" alt="Contest photo" decoding="async" /></div>
+        <div class="lightbox-caption" id="lightbox-caption"><h3 class="lightbox-title" id="lightbox-title"></h3><p class="lightbox-category-line" id="lightbox-category"></p><p class="lightbox-desc hidden" id="lightbox-desc"></p></div>
       </div>
     </div>
 

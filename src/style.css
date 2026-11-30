@@ -1,5 +1,5 @@
-/* ==========================================================================
-   BEYOND THE FRAME — MATTE DARK PHOTOGRAPHY THEME
+﻿/* ==========================================================================
+   BEYOND THE FRAME Ã¢â‚¬â€ MATTE DARK PHOTOGRAPHY THEME
    Gradual Dark Palette: #000814, #070b12, #0b0f16, #001d3d, #003566, #1e293b
    Restrained Accent: #ffc300 (used sparingly), #ffffff / #cbd5e1 / #94a3b8
    Plain flat surfaces (no glow, no gloss), mobile-first (~360px-412px)
@@ -76,7 +76,7 @@ html, body {
 }
 
 /* ==========================================================================
-   Navigation Bar — Near-black, rectangular, flat matte, slides down after hero
+   Navigation Bar Ã¢â‚¬â€ Near-black, rectangular, flat matte, slides down after hero
    ========================================================================== */
 .navbar-wrapper {
   position: fixed;
@@ -533,7 +533,7 @@ html, body {
 }
 
 /* ==========================================================================
-   Rules Overlay Layer — Semi-transparent Dark Grayish-Navy Folder Sheet
+   Rules Overlay Layer Ã¢â‚¬â€ Semi-transparent Dark Grayish-Navy Folder Sheet
    ========================================================================== */
 .rules-overlay-wrapper {
   position: relative;
@@ -1666,7 +1666,7 @@ html, body {
 }
 
 /* ==========================================================================
-   Admin View (Matte Dark Theme — Tabbed Layout)
+   Admin View (Matte Dark Theme Ã¢â‚¬â€ Tabbed Layout)
    ========================================================================== */
 #admin-view { padding-bottom: 80px; }
 .admin-header {
@@ -1868,6 +1868,8 @@ html, body {
   text-align: center;
   display: block;
 }
+.admin-photo-title, .admin-photo-category { display:block; }
+.admin-photo-category { color:var(--color-dim); font-weight:600; }
 .admin-delete-btn {
   position: absolute;
   top: 5px;
@@ -2292,36 +2294,46 @@ html, body {
 }
 
 /* ==========================================================================
-   Responsive — Mobile (Android ~360px-480px)
+   Responsive Ã¢â‚¬â€ Mobile (Android ~360px-480px)
    ========================================================================== */
 @media (max-width: 640px) {
+  /* Use the smallest stable viewport on phones so browser chrome movement
+     does not rescale the fixed camera background while scrolling. */
+  .hero-bg-fixed {
+    inset: 0 0 auto;
+    height: 100vh;
+    height: 100svh;
+  }
+
+  .hero-bg-picture,
+  .hero-bg-img { height: 100%; }
+
   .navbar {
-    padding: 8px 12px;
-    gap: 8px;
+    min-height: 64px;
+    padding: 9px 14px;
+    gap: 10px;
   }
 
   .nav-brand-group {
     gap: 10px;
   }
 
-  .nav-logo-img {
-    height: 28px;
-  }
+  .nav-logo-img { height: 34px; }
 
-  .nav-brand-group { gap: 6px; }
+  .nav-brand-group { gap: 8px; }
   .nav-pill-container { gap: 0; }
-  .nav-pill-container label { padding: 0.42rem 0.48rem; font-size: 0.72rem; }
+  .nav-pill-container label { min-height: 44px; display: inline-flex; align-items: center; padding: 0.42rem 0.52rem; font-size: 0.8rem; }
 
   .nav-login-btn {
-    width: 86px;
-    height: 36px;
+    width: 92px;
+    height: 42px;
     border-radius: 10px;
   }
 
   .nav-login-btn-inner {
     border-radius: 8.5px;
     gap: 5px;
-    font-size: 0.78rem;
+    font-size: 0.82rem;
   }
 
   .nav-login-btn-inner svg {
@@ -2362,8 +2374,15 @@ html, body {
   .folder-tab-ear { height: 38px; min-width: 140px; width: 160px; }
   .folder-tab-curve { width: 40px; height: 38px; }
 
-  .rules-overlay-body { padding: 28px 18px 72px; }
-  .rules-heading-wrap { margin-bottom: 22px; padding: 24px 0 18px; }
+  .rules-overlay-body { padding: 38px 22px 84px; }
+  .rules-heading-wrap { margin-bottom: 30px; padding: 32px 0 22px; }
+  .overlay-section-title { font-size: clamp(2rem, 8vw, 2.65rem); line-height: 1.14; margin-bottom: 22px; }
+  .about-copy { font-size: 1.05rem; line-height: 1.78; }
+  .doomsday-clock-wrap { margin-top: 48px; }
+  .rules-group { margin-top: 30px; }
+  .rules-subheading { margin-bottom: 16px; }
+  .rule-item { padding: 14px 0; }
+  .rule-text { font-size: 1rem; line-height: 1.65; }
 
   .rule-item { gap: 12px; }
   .rule-number { width: 28px; height: 28px; min-width: 28px; min-height: 28px; font-size: 0.85rem; }
@@ -2390,7 +2409,7 @@ html, body {
   .dash-submissions { padding: 0 0 24px; }
   .dash-rules-section { padding-top: 22px; }
 
-  .rules-inner { gap: 42px; }
+  .rules-inner { gap: 68px; }
   .doomsday-row { gap: 6px; }
   .doomsday-unit { min-width: 56px; }
   .doomsday-val { font-size: 1.95rem; }
@@ -2422,6 +2441,14 @@ html, body {
   .footer-logo-img { height: 44px; }
 
   .admin-photo-thumb { width: 90px; height: 90px; }
+}
+
+@media (max-width: 390px) {
+  .navbar { padding-inline: 9px; gap: 5px; }
+  .nav-brand-group { gap: 4px; }
+  .nav-logo-img { height: 30px; }
+  .nav-pill-container label { padding-inline: 0.34rem; font-size: 0.74rem; }
+  .nav-login-btn { width: 80px; }
 }
 
 @media (max-width: 640px) {
@@ -2499,6 +2526,7 @@ html, body {
 .lightbox-caption { padding: 12px 18px 16px; }
 .lightbox-title { margin: 0; color: var(--color-white); font-size: 1.08rem; }
 .lightbox-desc { margin: 6px 0 0; color: var(--color-muted); line-height: 1.5; white-space: pre-wrap; }
+.lightbox-category-line { margin:4px 0 0; color:var(--color-muted); font-size:.88rem; font-weight:700; }
 @media (max-width: 640px) {
   .lightbox-backdrop { padding: 8px; }
   .lightbox-card { max-height: 96svh; }
@@ -2508,3 +2536,4 @@ html, body {
   .lightbox-controls { margin-left: auto; }
   .lightbox-btn { font-size: .74rem; padding: 7px 9px; }
 }
+

@@ -1,4 +1,4 @@
-import { supabase } from './supabase.js';
+﻿import { supabase } from './supabase.js';
 import { ADMIN_SUPPORT_EMAIL, CONTEST_INSTAGRAM_URL } from './config.js';
 import { uploadToCloudinary, getCloudinaryUrl, applyProgressiveImage } from './cloudinary.js';
 
@@ -16,7 +16,7 @@ let slides        = Array.from({ length: SLIDE_COUNT }, () => createEmptySlide()
 let currentSlide  = 0;  // 0-indexed
 
 function createEmptySlide() {
-  return { file: null, localUrl: null, imageUrl: null, imagePath: null, cloudinaryPublicId: null, category: null, isColorGraded: false, title: '', description: '', saved: false };
+  return { file: null, localUrl: null, imageUrl: null, imagePath: null, cloudinaryPublicId: null, category: null, isColorGraded: false, isLandscape: false, layoutSelected: false, title: '', description: '', saved: false };
 }
 
 function decodeSubmissionMeta(raw, explicitTitle = '') {
@@ -79,6 +79,7 @@ const photoInput   = document.getElementById('photo-input');
 const photoSettings = document.getElementById('photo-settings');
 const tagSelector  = document.getElementById('tags-selector');
 const cgCheck      = document.getElementById('cg-check');
+const layoutRadios = [...document.querySelectorAll('input[name="photo-layout"]')];
 const photoTitle   = document.getElementById('photo-title');
 const photoDesc    = document.getElementById('photo-desc');
 const savePhotoBtn     = document.getElementById('save-photo-btn');
@@ -103,17 +104,16 @@ const adminSubmissionsGrid = document.getElementById('admin-submissions-grid');
 const judgingLightbox = document.getElementById('judging-lightbox');
 const lightboxImg = document.getElementById('lightbox-img');
 const lightboxStage = document.getElementById('lightbox-stage');
-const lightboxUser = document.getElementById('lightbox-user');
-const lightboxCategory = document.getElementById('lightbox-category');
 const lightboxEdited = document.getElementById('lightbox-edited');
 const lightboxTitle = document.getElementById('lightbox-title');
 const lightboxDesc = document.getElementById('lightbox-desc');
-const lightboxZoomBtn = document.getElementById('lightbox-zoom-btn');
 const adminRadioParticipants = document.getElementById('admin-radio-participants');
 const adminRadioAbuse        = document.getElementById('admin-radio-abuse');
+const adminRadioNotifications = document.getElementById('admin-radio-notifications');
 const adminTabIndicator      = document.getElementById('admin-tab-indicator');
 const adminTabParticipants   = document.getElementById('admin-tab-participants');
 const adminTabAbuse          = document.getElementById('admin-tab-abuse');
+const adminTabNotifications  = document.getElementById('admin-tab-notifications');
 const banIpInput             = document.getElementById('ban-ip-input');
 const btnBanIp               = document.getElementById('btn-ban-ip');
 const unbanIpInput           = document.getElementById('unban-ip-input');
@@ -137,7 +137,7 @@ adminProfileEditForm?.addEventListener('submit', async (event) => {
     return;
   }
   adminProfileEditSubmit.disabled = true;
-  adminProfileEditSubmit.textContent = 'Saving…';
+  adminProfileEditSubmit.textContent = 'Saving...';
   adminProfileEditStatus.textContent = '';
   try {
     const { data, error } = await supabase.functions.invoke('admin-update-profile', {
@@ -526,6 +526,7 @@ function initAdminTabs() {
     });
     adminTabParticipants.classList.toggle('hidden', value !== 'participants');
     adminTabAbuse.classList.toggle('hidden', value !== 'abuse');
+    adminTabNotifications?.classList.toggle('hidden', value !== 'notifications');
   }
 
   adminRadioParticipants.addEventListener('change', () => {
@@ -536,6 +537,9 @@ function initAdminTabs() {
       syncAdminPill('abuse');
       loadBannedList();
     }
+  });
+  adminRadioNotifications?.addEventListener('change', () => {
+    if (adminRadioNotifications.checked) syncAdminPill('notifications');
   });
 
   // Initial sync after render
@@ -614,7 +618,7 @@ btnForgotSend.addEventListener('click', async () => {
   if (!username) { showAlert('Please enter your username.'); return; }
 
   btnForgotSend.disabled = true;
-  btnForgotSend.textContent = 'Sending…';
+  btnForgotSend.textContent = 'Sending...';
 
   try {
     const redirectTo = window.location.origin + window.location.pathname + '#reset-password';
@@ -679,7 +683,7 @@ registerForm.addEventListener('submit', async e => {
   const hasRealEmail = !!emailInput;
 
   submitBtn.disabled    = true;
-  submitBtn.textContent = 'Registering…';
+  submitBtn.textContent = 'Registering...';
 
   try {
     // Check username availability
@@ -728,7 +732,7 @@ loginForm.addEventListener('submit', async e => {
   const password  = document.getElementById('login-password').value;
   const submitBtn = document.getElementById('btn-login-submit');
 
-  submitBtn.disabled = true; submitBtn.textContent = 'Logging in…';
+  submitBtn.disabled = true; submitBtn.textContent = 'Logging in...';
 
   try {
     let emailToUse = userInput;
@@ -791,13 +795,13 @@ resetForm?.addEventListener('submit', async e => {
   if (np.length < 6) { showResetAlert('Password must be at least 6 characters.'); return; }
 
   btnResetSubmit.disabled    = true;
-  btnResetSubmit.textContent = 'Updating…';
+  btnResetSubmit.textContent = 'Updating...';
 
   const { error } = await supabase.auth.updateUser({ password: np });
   if (error) {
     showResetAlert(error.message);
   } else {
-    showResetAlert('Password updated! Redirecting…', 'success');
+    showResetAlert('Password updated! Redirecting...', 'success');
     setTimeout(() => { showView('home'); }, 2000);
   }
   btnResetSubmit.disabled    = false;
@@ -995,11 +999,13 @@ function renderCurrentSlide() {
     else applyProgressiveImage(photoPreview, photoSlot, slide.imageUrl, { variant: 'full', eager: true });
     photoPreview.classList.remove('hidden');
     photoSlot.classList.add('has-photo');
+    photoPreview.classList.toggle('is-landscape', !!slide.isLandscape);
 
     // Settings
     photoSettings.classList.remove('hidden');
     renderTagSelection(slide.category);
     cgCheck.checked   = slide.isColorGraded;
+    layoutRadios.forEach(radio => { radio.checked = !!slide.layoutSelected && radio.value === (slide.isLandscape ? 'landscape' : 'portrait'); });
     if (photoTitle) photoTitle.value = slide.title || '';
     photoDesc.value   = slide.description || '';
     // drop-down re-anim
@@ -1011,6 +1017,7 @@ function renderCurrentSlide() {
     photoPreview.classList.add('hidden');
     photoPreview.src = '';
     photoSlot.classList.remove('has-photo');
+    photoPreview.classList.remove('is-landscape');
     photoSettings.classList.add('hidden');
   }
 }
@@ -1037,6 +1044,7 @@ slideNext.addEventListener('click', () => {
       showToast('Please select a category tag for this photo.', true);
       return;
     }
+    if (!slide.layoutSelected) { showToast('Please choose a photo layout.', true); return; }
     if (!slide.title || !slide.title.trim()) {
       showToast('Please enter a title for this photo.', true);
       photoTitle?.focus();
@@ -1054,7 +1062,7 @@ slideNext.addEventListener('click', () => {
 /* ==========================================================================
    PHOTO UPLOAD
    ========================================================================== */
-// Click empty area OR the slot itself → open file chooser
+// Click empty area OR the slot itself Ã¢â€ â€™ open file chooser
 photoEmpty.addEventListener('click', () => photoInput.click());
 photoSlot.addEventListener('click', e => {
   // Only trigger if clicking the empty state (not the preview image)
@@ -1063,7 +1071,7 @@ photoSlot.addEventListener('click', e => {
   }
 });
 
-// Click preview image → replace photo (reset settings)
+// Click preview image Ã¢â€ â€™ replace photo (reset settings)
 photoPreview.addEventListener('click', () => photoInput.click());
 
 photoInput.addEventListener('change', e => {
@@ -1160,6 +1168,13 @@ cgCheck.addEventListener('change', () => {
   slides[currentSlide].isColorGraded = cgCheck.checked;
 });
 
+layoutRadios.forEach(radio => radio.addEventListener('change', () => {
+  if (!radio.checked) return;
+  slides[currentSlide].layoutSelected = true;
+  slides[currentSlide].isLandscape = radio.value === 'landscape';
+  photoPreview.classList.toggle('is-landscape', slides[currentSlide].isLandscape);
+}));
+
 photoTitle?.addEventListener('input', () => {
   slides[currentSlide].title = photoTitle.value;
 });
@@ -1179,7 +1194,7 @@ async function deleteSlide(idx) {
   if (!slide.file && !slide.localUrl && !slide.imageUrl) return;
 
   if (deletePhotoBtn) deletePhotoBtn.disabled = true;
-  if (deletePhotoLabel) deletePhotoLabel.textContent = 'Deleting…';
+  if (deletePhotoLabel) deletePhotoLabel.textContent = 'Deleting...';
   setDashLoading(true);
 
   try {
@@ -1209,6 +1224,7 @@ async function saveSlide(idx) {
   const slide = slides[idx];
   if (!slide.file && !slide.imageUrl) { showToast('No photo to save.', true); return; }
   if (!slide.category) { showToast('Please select a category tag.', true); return; }
+  if (!slide.layoutSelected) { showToast('Please choose a photo layout.', true); return; }
   if (!slide.title || !slide.title.trim()) {
     showToast('Please enter a title for this photo.', true);
     photoTitle?.focus();
@@ -1226,7 +1242,7 @@ async function saveSlide(idx) {
   }
 
   savePhotoBtn.disabled = true;
-  if (savePhotoLabel) savePhotoLabel.textContent = 'Saving…';
+  if (savePhotoLabel) savePhotoLabel.textContent = 'Saving...';
   setDashLoading(true);
 
   try {
@@ -1249,6 +1265,7 @@ async function saveSlide(idx) {
       cloudinary_public_id: cloudinaryPublicId,
       category:        slide.category,
       is_color_graded: slide.isColorGraded,
+      image_layout:    slide.isLandscape ? 'landscape' : 'portrait',
       title:            slide.title.trim(),
       description:     slide.description.trim()
     }, { onConflict: 'user_id,slot' });
@@ -1279,7 +1296,7 @@ async function saveSlide(idx) {
 async function autoSaveSlide(idx) {
   const slide = slides[idx];
   if (!slide.file && !slide.imageUrl) return;
-  if (!slide.category || !slide.title || !slide.title.trim()) return;
+  if (!slide.category || !slide.layoutSelected || !slide.title || !slide.title.trim()) return;
   try {
     let imageUrl  = slide.imageUrl;
     let cloudinaryPublicId = slide.cloudinaryPublicId;
@@ -1292,6 +1309,7 @@ async function autoSaveSlide(idx) {
       user_id: currentUser.id, slot: idx + 1,
       image_url: imageUrl, image_path: slide.file ? null : slide.imagePath, cloudinary_public_id: cloudinaryPublicId,
       category: slide.category, is_color_graded: slide.isColorGraded,
+      image_layout: slide.isLandscape ? 'landscape' : 'portrait',
       title: slide.title.trim(),
       description: slide.description.trim()
     }, { onConflict: 'user_id,slot' });
@@ -1334,7 +1352,9 @@ async function loadExistingSubmissions() {
         cloudinaryPublicId: sub.cloudinary_public_id || null,
         category:      sub.category,
         isColorGraded: sub.is_color_graded,
-        title:         decoded.title,
+        isLandscape: sub.image_layout === 'landscape' || sub.is_landscape === true,
+        layoutSelected: true,
+                title:         decoded.title,
         description:   decoded.description,
         saved:         true
       };
@@ -1385,8 +1405,8 @@ async function loadAdminResetRequests() {
       detailEl.className = 'admin-reset-detail';
       const timeStr = new Date(req.created_at).toLocaleString();
       detailEl.textContent = req.has_real_email
-        ? `Reset email sent to ${req.user_email} · ${timeStr}`
-        : `No email registered · Reset link ready · ${timeStr}`;
+        ? `Reset email sent to ${req.user_email} | ${timeStr}`
+        : `No email registered | Reset link ready | ${timeStr}`;
 
       info.appendChild(userEl);
       info.appendChild(detailEl);
@@ -1440,39 +1460,22 @@ async function loadAdminResetRequests() {
   } catch {}
 }
 
-function openJudgingLightbox(submission, profile, decoded) {
-  if (!judgingLightbox || !lightboxImg) return;
-  lightboxUser.textContent = `@${profile?.username || 'photographer'}`;
-  lightboxCategory.textContent = submission.category || 'Photo';
+function openJudgingLightbox(submission) {
+  const decoded = decodeSubmissionMeta(submission.description, submission.title);
+  lightboxTitle.textContent = decoded.title || submission.category || 'Photo';
+  const category = document.getElementById('lightbox-category');
+  category.textContent = submission.category || 'Photo';
   lightboxEdited.classList.toggle('hidden', !submission.is_color_graded);
-  lightboxTitle.textContent = decoded.title || submission.category || '';
   lightboxDesc.textContent = decoded.description || '';
   lightboxDesc.classList.toggle('hidden', !decoded.description);
-  lightboxZoomBtn.dataset.url = submission.image_url;
-  lightboxZoomBtn.dataset.inspect = 'false';
-  lightboxZoomBtn.textContent = 'Inspect at 100%';
-  lightboxImg.alt = decoded.title || `${submission.category || 'Contest'} photo by ${profile?.username || 'photographer'}`;
+  lightboxImg.alt = decoded.title || submission.category || 'Contest photo';
+  lightboxImg.classList.toggle('is-landscape', submission.image_layout === 'landscape');
   applyProgressiveImage(lightboxImg, lightboxStage, submission.image_url, { variant: 'full', eager: true });
   judgingLightbox.classList.remove('hidden');
-  document.body.classList.add('lightbox-open');
 }
-
-function closeJudgingLightbox() {
-  judgingLightbox?.classList.add('hidden');
-  document.body.classList.remove('lightbox-open');
-}
-
+function closeJudgingLightbox() { judgingLightbox?.classList.add('hidden'); }
 document.getElementById('lightbox-close-btn')?.addEventListener('click', closeJudgingLightbox);
 judgingLightbox?.addEventListener('click', event => { if (event.target === judgingLightbox) closeJudgingLightbox(); });
-lightboxZoomBtn?.addEventListener('click', () => {
-  const inspect = lightboxZoomBtn.dataset.inspect !== 'true';
-  lightboxZoomBtn.dataset.inspect = String(inspect);
-  lightboxZoomBtn.textContent = inspect ? 'Fit to screen' : 'Inspect at 100%';
-  if (lightboxZoomBtn.dataset.url) {
-    lightboxImg.src = getCloudinaryUrl(lightboxZoomBtn.dataset.url, inspect ? 'inspect' : 'full');
-    lightboxImg.classList.toggle('is-inspecting', inspect);
-  }
-});
 window.addEventListener('keydown', event => { if (event.key === 'Escape' && !judgingLightbox?.classList.contains('hidden')) closeJudgingLightbox(); });
 
 async function loadAdminData() {
@@ -1484,26 +1487,26 @@ async function loadAdminData() {
     const { data, error } = await supabase
       .from('submissions')
       .select(`
-        id, user_id, slot, image_url, image_path, cloudinary_public_id, category, is_color_graded, description, created_at,
+        id, user_id, slot, image_url, image_path, cloudinary_public_id, category, is_color_graded, image_layout, title, description, created_at,
         profiles ( username, email, ip_address, avatar_url )
       `)
       .order('created_at', { ascending: false });
 
     if (error) throw error;
-    if (!data || data.length === 0) {
-      adminSubmissionsGrid.innerHTML = '<p class="admin-loading">No submissions yet.</p>';
-      return;
-    }
-
+    const { data: registeredProfiles, error: profileError } = await supabase.from('profiles').select('id,username,email,ip_address,avatar_url,created_at').order('created_at', { ascending: false });
+    if (profileError) throw profileError;
+    const submissions = data || [];
     // Group by user_id
     const userMap = {};
-    for (const sub of data) {
+    for (const sub of submissions) {
       const uid = sub.user_id;
       if (!userMap[uid]) {
         userMap[uid] = { profile: sub.profiles, photos: [] };
       }
       userMap[uid].photos.push(sub);
     }
+
+    for (const profile of registeredProfiles || []) if (!userMap[profile.id]) userMap[profile.id] = { profile, photos: [] };
 
     adminSubmissionsGrid.innerHTML = '';
     for (const uid of Object.keys(userMap)) {
@@ -1581,8 +1584,6 @@ async function loadAdminData() {
         const item = document.createElement('div');
         item.className = 'admin-photo-item';
         const decoded = decodeSubmissionMeta(sub.description, sub.title);
-        const titleTxt = decoded.title ? `${decoded.title} · ` : '';
-
         const thumb = document.createElement('img');
         thumb.className = 'admin-photo-thumb';
         applyProgressiveImage(thumb, item, sub.image_url, { variant: 'thumb' });
@@ -1593,14 +1594,20 @@ async function loadAdminData() {
 
         const label = document.createElement('span');
         label.className = 'admin-photo-label';
-        label.textContent = `${titleTxt}${sub.category}${sub.is_color_graded ? ' · Edited' : ''}`;
+        const titleLine = document.createElement('span');
+        titleLine.className = 'admin-photo-title';
+        titleLine.textContent = decoded.title || 'Untitled photo';
+        const categoryLine = document.createElement('span');
+        categoryLine.className = 'admin-photo-category';
+        categoryLine.textContent = `${sub.category}${sub.is_color_graded ? ' | Edited' : ''}`;
+        label.append(titleLine, categoryLine);
 
         const delBtn = document.createElement('button');
         delBtn.className = 'admin-delete-btn';
         delBtn.dataset.id = sub.id;
         delBtn.dataset.path = sub.image_path || '';
         delBtn.title = 'Delete';
-        delBtn.textContent = '✕';
+        delBtn.innerHTML = '<span aria-hidden="true">&times;</span>';
 
         item.appendChild(thumb);
         item.appendChild(label);
@@ -1609,7 +1616,8 @@ async function loadAdminData() {
       }
 
       card.appendChild(profileRow);
-      card.appendChild(photosRow);
+      if (photos.length) card.appendChild(photosRow);
+      else { const empty = document.createElement('p'); empty.className = 'admin-no-submissions'; empty.textContent = 'No submissions yet'; card.appendChild(empty); }
       adminSubmissionsGrid.appendChild(card);
     }
 
@@ -1637,12 +1645,12 @@ async function loadAdminData() {
 }
 
 /* ==========================================================================
-   ADMIN ABUSE — BAN / UNBAN IP  (Supabase-backed)
+   ADMIN ABUSE Ã¢â‚¬â€ BAN / UNBAN IP  (Supabase-backed)
    ========================================================================== */
 
 async function renderBannedList() {
   if (!adminBannedList) return;
-  adminBannedList.innerHTML = '<p class="admin-banned-empty">Loading…</p>';
+  adminBannedList.innerHTML = '<p class="admin-banned-empty">Loading...</p>';
 
   const { data, error } = await supabase
     .from('banned_ips')
@@ -1666,7 +1674,7 @@ async function renderBannedList() {
     const metaSpan = document.createElement('span');
     metaSpan.className = 'admin-ip-row-meta';
     const when = new Date(row.banned_at).toLocaleString();
-    metaSpan.textContent = `by ${row.banned_by} · ${when}`;
+    metaSpan.textContent = `by ${row.banned_by} | ${when}`;
 
     div.appendChild(textSpan);
     div.appendChild(metaSpan);
@@ -1728,7 +1736,7 @@ async function checkBanStatus() {
         overlay.className = 'ban-overlay';
         overlay.innerHTML = `
           <div class="ban-overlay-card">
-            <span class="ban-overlay-icon">🚫</span>
+            <span class="ban-overlay-icon">!</span>
             <h2 class="ban-overlay-title">Access Restricted</h2>
             <p class="ban-overlay-msg">Your IP address has been banned from this website.</p>
           </div>
@@ -1751,7 +1759,7 @@ btnBanIp?.addEventListener('click', async () => {
   if (!ip) { showToast('Please enter an IP to ban.', true); return; }
 
   btnBanIp.disabled = true;
-  btnBanIp.textContent = 'Banning…';
+  btnBanIp.textContent = 'Banning...';
 
   const adminUsername = currentProfile?.username || 'admin';
   const { error } = await supabase
@@ -1780,7 +1788,7 @@ btnUnbanIp?.addEventListener('click', async () => {
   if (!ip) { showToast('Please enter an IP to unban.', true); return; }
 
   btnUnbanIp.disabled = true;
-  btnUnbanIp.textContent = 'Unbanning…';
+  btnUnbanIp.textContent = 'Unbanning...';
 
   const { error } = await supabase
     .from('banned_ips')
@@ -1882,7 +1890,7 @@ supabase.auth.getSession().then(({ data: { session } }) => {
     loadUserProfile(session.user);
     // If page loads on hash reset, don't auto-redirect to dashboard
     if (!window.location.hash.includes('type=recovery') && !window.location.hash.includes('type=password_reset')) {
-      // Don't auto-show dashboard on boot — let user navigate
+      // Don't auto-show dashboard on boot Ã¢â‚¬â€ let user navigate
     }
   } else {
     loadUserProfile(null);

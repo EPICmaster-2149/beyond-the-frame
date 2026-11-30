@@ -1,4 +1,4 @@
--- =============================================================================
+﻿-- =============================================================================
 -- PHOTOGRAPHY CONTEST WEB APPLICATION: FULL BACKEND SCHEMA & POLICIES
 -- Executed on Supabase Project: tjsnjtzcaannryzsxhnf
 -- =============================================================================
@@ -31,7 +31,6 @@ CREATE TABLE IF NOT EXISTS public.submissions (
   is_color_graded BOOLEAN NOT NULL DEFAULT false,
   title TEXT,
   description TEXT,
-  votes_count INTEGER NOT NULL DEFAULT 0 CHECK (votes_count >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
   CONSTRAINT submissions_user_slot_unique UNIQUE (user_id, slot)
@@ -42,7 +41,6 @@ CREATE INDEX IF NOT EXISTS idx_profiles_username_lower ON public.profiles (lower
 CREATE INDEX IF NOT EXISTS idx_profiles_email_lower ON public.profiles (lower(email));
 CREATE INDEX IF NOT EXISTS idx_submissions_user_id ON public.submissions (user_id);
 CREATE INDEX IF NOT EXISTS idx_submissions_category ON public.submissions (category);
-CREATE INDEX IF NOT EXISTS idx_submissions_votes_count ON public.submissions (votes_count DESC);
 CREATE INDEX IF NOT EXISTS idx_submissions_created_at ON public.submissions (created_at DESC);
 
 -- 4. Timestamp triggers
@@ -222,27 +220,7 @@ BEGIN
 END;
 $$;
 
--- 9. RPC Helper: Increment votes count atomically
-CREATE OR REPLACE FUNCTION public.increment_submission_votes(p_submission_id uuid)
-RETURNS integer
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE
-  v_votes integer;
-BEGIN
-  UPDATE public.submissions
-  SET votes_count = votes_count + 1,
-      updated_at = timezone('utc'::text, now())
-  WHERE id = p_submission_id
-  RETURNING votes_count INTO v_votes;
-
-  RETURN v_votes;
-END;
-$$;
-
--- 10. Enable Row Level Security (RLS)
+-- 9. Enable Row Level Security (RLS)
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
 
@@ -312,7 +290,7 @@ GRANT EXECUTE ON FUNCTION public.increment_submission_votes(uuid) TO authenticat
 -- legacy image_url values and are not modified by this schema setup script.
 
 -- =============================================================================
--- BANNED IPS TABLE (Admin Abuse Panel — Supabase-backed)
+-- BANNED IPS TABLE (Admin Abuse Panel â€” Supabase-backed)
 -- Applied via MCP migration: create_banned_ips_table
 -- =============================================================================
 
@@ -347,3 +325,14 @@ CREATE POLICY "Authenticated can unban IPs"
 
 GRANT SELECT ON public.banned_ips TO anon;
 GRANT SELECT, INSERT, DELETE ON public.banned_ips TO authenticated;
+
+-- Added for the responsive photo layout and daily post browsing features.
+ALTER TABLE public.submissions
+  ADD COLUMN IF NOT EXISTS image_layout TEXT NOT NULL DEFAULT 'portrait'
+  CHECK (image_layout IN ('portrait', 'landscape'));
+
+
+ALTER TABLE public.submissions DROP CONSTRAINT IF EXISTS submissions_category_check;
+ALTER TABLE public.submissions ADD CONSTRAINT submissions_category_check CHECK (
+ category IN ('Nature','Astrophotography','Urban style','Miniature','Portraits','Clouds','Structure','Urban Theme','Structures','Miniatures','Urban')
+);
