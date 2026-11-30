@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Beyond The Frame — Photography Contest</title>
+    <title>Beyond The Frame - Photography Contest</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -11,9 +11,9 @@
       rel="stylesheet"
     />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="preconnect" href="https://tjsnjtzcaannryzsxhnf.supabase.co" crossorigin />
-    <script type="module" crossorigin src="/assets/index-LK6BO3sM.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-nN1wK1P5.css">
+    <link rel="preconnect" href="https://tjsnjtzcaannryzsxhnf.supabase.co" crossorigin />
+    <script type="module" crossorigin src="/assets/index-BtKbx0Nj.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D_zCnKtc.css">
   </head>
   <body>
     <!-- Fixed Still Hero Background (Cropped per viewport, dark vignette overlay) -->
@@ -51,6 +51,9 @@
           <div class="nav-pill-container" id="nav-pill-container" role="navigation" aria-label="Primary">
             <input checked name="nav-tab" id="nav-radio-home" type="radio" value="home" />
             <label for="nav-radio-home" id="nav-home">Home</label>
+
+            <input name="nav-tab" id="nav-radio-about" type="radio" value="about" />
+            <label for="nav-radio-about" id="nav-about">About</label>
 
             <input name="nav-tab" id="nav-radio-rules" type="radio" value="rules" />
             <label for="nav-radio-rules" id="nav-rules">Rules</label>
@@ -137,13 +140,20 @@
               </button>
             </div>
           </div>
+          <a class="instagram-fab is-unavailable" id="instagram-fab" aria-label="Contest Instagram profile" role="link" aria-disabled="true" tabindex="0" title="Instagram profile link coming soon">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="2" />
+              <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" />
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" />
+            </svg>
+          </a>
         </div>
 
         <!-- Scroll spacer matching initial hero height before folder overlay -->
         <section id="home" class="hero-spacer" aria-hidden="true"></section>
 
         <!-- Main Overlay Layer (Dark grayish semi-transparent folder sheet) -->
-        <section id="contest-overlay" class="rules-overlay-wrapper">
+<section id="contest-overlay" class="rules-overlay-wrapper">
           <!-- Clean Folder top-left protruding tab -->
           <div class="folder-tab-row" aria-hidden="true">
             <div class="folder-tab-ear"></div>
@@ -156,8 +166,19 @@
 
           <div class="rules-overlay-body">
             <div class="rules-inner">
-              <!-- WHAT IS THIS? -->
-              <section id="about-section" class="overlay-section about-section">
+              <section class="main-photo-gallery overlay-section" aria-label="Daily photo selection">
+                <div class="rules-heading-wrap gallery-heading">
+                  <span class="rules-watermark" aria-hidden="true">SUBMISSIONS</span>
+                  <h2 class="rules-main-title">Submissions</h2>
+                </div>
+                <div class="coverflow-wrap">
+                  <button class="gallery-arrow gallery-arrow-prev" id="coverflow-prev" type="button" aria-label="Previous photo">&#8592;</button>
+                  <div class="coverflow-stage" id="coverflow-stage" tabindex="0" aria-label="Photo carousel. Use left and right arrow keys to browse."></div>
+                  <button class="gallery-arrow gallery-arrow-next" id="coverflow-next" type="button" aria-label="Next photo">&#8594;</button>
+                </div>
+                <p class="showcase-empty hidden" id="showcase-empty">No submitted photos are available yet.</p>
+              </section>
+              <section id="about" class="overlay-section about-section">
                 <div class="rules-heading-wrap">
                   <span class="rules-watermark" aria-hidden="true">ABOUT</span>
                   <h2 class="rules-main-title">What is this?</h2>
@@ -193,6 +214,7 @@
                 </div>
               </section>
 
+
               <!-- RULES AND GUIDELINES -->
               <section id="rules" class="overlay-section rules-anchor-section">
                 <div class="rules-heading-wrap">
@@ -223,32 +245,19 @@
                             <div class="tags-vertical-list">
                               <div class="tag-row">
                                 <span class="tag-chip">Nature</span>
-                                <p class="tag-desc">Natural landscapes, clouds, trees, etc.</p>
+                                <p class="tag-desc">Landscapes, trees, and other natural scenes.</p>
                               </div>
                               <div class="tag-row">
                                 <span class="tag-chip">Astrophotography</span>
                                 <p class="tag-desc">Night sky, moon, night-themed pics</p>
                               </div>
-                              <div class="tag-row">
-                                <span class="tag-chip">Urban Theme</span>
-                                <p class="tag-desc">City landscapes and city-vibed pics</p>
-                              </div>
-                              <div class="tag-row">
-                                <span class="tag-chip">Structures</span>
-                                <p class="tag-desc">Monuments and ancient artifacts pics</p>
-                              </div>
-                              <div class="tag-row">
-                                <span class="tag-chip">Miniature</span>
-                                <p class="tag-desc">Macro and indoor pics</p>
-                              </div>
+                              <div class="tag-row"><span class="tag-chip">Urban style</span><p class="tag-desc">Street scenes, city life, and modern urban moments.</p></div>
+                              <div class="tag-row"><span class="tag-chip">Miniature</span><p class="tag-desc">Small-scale subjects, macro details, or scenes that create a miniature-world effect.</p></div>
+                              <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings, bridges, and other human-made structures.</p></div>
                               <div class="tag-row">
                                 <span class="tag-chip">Portraits</span>
                                 <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
                               </div>
-                              <div class="tag-row"><span class="tag-chip">Clouds</span><p class="tag-desc">Cloud formations and atmospheric skies</p></div>
-                              <div class="tag-row"><span class="tag-chip">Urban</span><p class="tag-desc">City streets and urban scenes</p></div>
-                              <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings and architectural details</p></div>
-                              <div class="tag-row"><span class="tag-chip">Miniatures</span><p class="tag-desc">Small-scale and miniature scenes</p></div>
                             </div>
                           </div>
                         </div>
@@ -281,7 +290,7 @@
                       <li class="rule-item">
                         <div class="rule-number">2</div>
                         <div class="rule-body">
-                          <p class="rule-text">Don't edit the images or use too much colour grading — let it be similar to the original</p>
+                          <p class="rule-text">Don't over-edit or heavily colour grade photos; keep them close to the original.</p>
                         </div>
                       </li>
 
@@ -311,8 +320,8 @@
                     class="elevated-overlay-card contrib-card contrib-left"
                   >
                     <div class="contrib-avatar-wrap" data-ig-user="zenwarrior_ht3">
-                      <img class="contrib-avatar-img hidden" alt="zenwarrior_ht3" loading="lazy" />
-                      <span class="contrib-avatar-initial">Z</span>
+                      <img class="contrib-avatar-img" src="/contributors/zenworrior.png" alt="zenwarrior_ht3" width="78" height="78" loading="lazy" decoding="async" />
+                      <span class="contrib-avatar-initial hidden">Z</span>
                     </div>
                     <span class="contrib-username">@zenwarrior_ht3</span>
                     <span class="contrib-role">Co-Developer</span>
@@ -326,8 +335,8 @@
                     class="elevated-overlay-card contrib-card contrib-center"
                   >
                     <div class="contrib-avatar-wrap" data-ig-user="epicmaster__">
-                      <img class="contrib-avatar-img hidden" alt="epicmaster__" loading="lazy" />
-                      <span class="contrib-avatar-initial">E</span>
+                      <img class="contrib-avatar-img" src="/contributors/epicmaster.png" alt="epicmaster__" width="78" height="78" loading="lazy" decoding="async" />
+                      <span class="contrib-avatar-initial hidden">E</span>
                     </div>
                     <span class="contrib-username">@epicmaster__</span>
                     <span class="contrib-role">Developer</span>
@@ -341,8 +350,8 @@
                     class="elevated-overlay-card contrib-card contrib-right"
                   >
                     <div class="contrib-avatar-wrap" data-ig-user="chinmay.mathapaty">
-                      <img class="contrib-avatar-img hidden" alt="chinmay.mathapaty" loading="lazy" />
-                      <span class="contrib-avatar-initial">C</span>
+                      <img class="contrib-avatar-img" src="/contributors/chinmay.png" alt="chinmay.mathapaty" width="78" height="78" loading="lazy" decoding="async" />
+                      <span class="contrib-avatar-initial hidden">C</span>
                     </div>
                     <span class="contrib-username">@chinmay.mathapaty</span>
                     <span class="contrib-role">Admin</span>
@@ -355,6 +364,10 @@
           <!-- Site Footer -->
           <footer class="site-footer">
             <div class="footer-inner">
+              <div class="footer-copy">
+                <p class="footer-brand-name">Beyond The Frame</p>
+                <p class="footer-tagline">Get good photos</p>
+              </div>
               <img
                 src="/assets/logo-nav-bMDuSjxr.png"
                 alt="Beyond The Frame"
@@ -362,7 +375,6 @@
                 loading="lazy"
                 decoding="async"
               />
-              <p class="footer-quote">If you think you are good or not, prove it!</p>
             </div>
           </footer>
         </section>
@@ -409,20 +421,18 @@
               <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp" hidden />
             </div>
 
+            <section class="dash-liked-submissions hidden" id="dash-liked-submissions" aria-label="Your submitted photos and likes"></section>
+
             <div class="photo-settings hidden" id="photo-settings">
               <div class="settings-section">
                 <p class="settings-label">Category (pick up to 3 categories, 2 photos each)</p>
                 <div class="tags-selector" id="tags-selector">
                   <button class="tag-btn" data-tag="Nature">Nature</button>
                   <button class="tag-btn" data-tag="Astrophotography">Astrophotography</button>
-                  <button class="tag-btn" data-tag="Urban Theme">Urban Theme</button>
-                  <button class="tag-btn" data-tag="Structures">Structures</button>
-                  <button class="tag-btn" data-tag="Miniature">Miniature</button>
                   <button class="tag-btn" data-tag="Portraits">Portraits</button>
-                  <button class="tag-btn" data-tag="Clouds">Clouds</button>
-                  <button class="tag-btn" data-tag="Urban">Urban</button>
+                  <button class="tag-btn" data-tag="Urban style">Urban style</button>
+                  <button class="tag-btn" data-tag="Miniature">Miniature</button>
                   <button class="tag-btn" data-tag="Structure">Structure</button>
-                  <button class="tag-btn" data-tag="Miniatures">Miniatures</button>
                 </div>
               </div>
 
@@ -431,6 +441,10 @@
                   <input type="checkbox" id="cg-check" class="cg-checkbox" />
                   <span class="cg-text">Colour graded</span>
                 </label>
+                <div class="photo-layout-options" role="radiogroup" aria-label="Photo layout">
+                  <label class="cg-label"><input type="radio" name="photo-layout" value="portrait" class="cg-checkbox" required /><span class="cg-text">Portrait</span></label>
+                  <label class="cg-label"><input type="radio" name="photo-layout" value="landscape" class="cg-checkbox" required /><span class="cg-text">Landscape</span></label>
+                </div>
               </div>
 
               <div class="settings-section">
@@ -439,7 +453,7 @@
                   type="text"
                   id="photo-title"
                   class="title-input"
-                  placeholder="Enter a title…"
+                  placeholder="Enter a title..."
                   maxlength="120"
                   required
                 />
@@ -447,7 +461,7 @@
 
               <div class="settings-section">
                 <label class="desc-label" for="photo-desc">Description <span class="optional-hint">(optional)</span></label>
-                <textarea id="photo-desc" class="desc-input" placeholder="Tell us about this photo…" rows="4"></textarea>
+                <textarea id="photo-desc" class="desc-input" placeholder="Tell us about this photo..." rows="4"></textarea>
               </div>
 
               <div class="photo-actions-row">
@@ -554,32 +568,19 @@
                         <div class="tags-vertical-list">
                           <div class="tag-row">
                             <span class="tag-chip">Nature</span>
-                            <p class="tag-desc">Natural landscapes, clouds, trees, etc.</p>
+                            <p class="tag-desc">Landscapes, trees, and other natural scenes.</p>
                           </div>
                           <div class="tag-row">
                             <span class="tag-chip">Astrophotography</span>
                             <p class="tag-desc">Night sky, moon, night-themed pics</p>
                           </div>
-                          <div class="tag-row">
-                            <span class="tag-chip">Urban Theme</span>
-                            <p class="tag-desc">City landscapes and city-vibed pics</p>
-                          </div>
-                          <div class="tag-row">
-                            <span class="tag-chip">Structures</span>
-                            <p class="tag-desc">Monuments and ancient artifacts pics</p>
-                          </div>
-                          <div class="tag-row">
-                            <span class="tag-chip">Miniature</span>
-                            <p class="tag-desc">Macro and indoor pics</p>
-                          </div>
+                          <div class="tag-row"><span class="tag-chip">Urban style</span><p class="tag-desc">Street scenes, city life, and modern urban moments.</p></div>
+                          <div class="tag-row"><span class="tag-chip">Miniature</span><p class="tag-desc">Small-scale subjects, macro details, or scenes that create a miniature-world effect.</p></div>
+                          <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings, bridges, and other human-made structures.</p></div>
                           <div class="tag-row">
                             <span class="tag-chip">Portraits</span>
                             <p class="tag-desc">Human and animal portraits with vibe &amp; meaning</p>
                           </div>
-                          <div class="tag-row"><span class="tag-chip">Clouds</span><p class="tag-desc">Cloud formations and atmospheric skies</p></div>
-                          <div class="tag-row"><span class="tag-chip">Urban</span><p class="tag-desc">City streets and urban scenes</p></div>
-                          <div class="tag-row"><span class="tag-chip">Structure</span><p class="tag-desc">Buildings and architectural details</p></div>
-                          <div class="tag-row"><span class="tag-chip">Miniatures</span><p class="tag-desc">Small-scale and miniature scenes</p></div>
                         </div>
                       </div>
                     </div>
@@ -611,7 +612,7 @@
                   <li class="rule-item">
                     <div class="rule-number">2</div>
                     <div class="rule-body">
-                      <p class="rule-text">Don't edit the images or use too much colour grading — let it be similar to the original</p>
+                      <p class="rule-text">Don't over-edit or heavily colour grade photos; keep them close to the original.</p>
                     </div>
                   </li>
 
@@ -626,6 +627,15 @@
             </div>
           </section>
         </div>
+        <footer class="site-footer">
+          <div class="footer-inner">
+            <div class="footer-copy">
+              <p class="footer-brand-name">Beyond The Frame</p>
+              <p class="footer-tagline">Get good photos</p>
+            </div>
+            <img src="/assets/logo-nav-bMDuSjxr.png" alt="Beyond The Frame" class="footer-logo-img" width="122" height="38" loading="lazy" decoding="async" />
+          </div>
+        </footer>
       </div>
 
       <!-- ADMIN VIEW -->
@@ -651,12 +661,19 @@
               <input type="radio" name="admin-tab" id="admin-radio-abuse" value="abuse" class="admin-radio-hidden" />
               <span class="admin-tab-text">Admin Abuse</span>
             </label>
+            <label class="admin-tab-label">
+              <input type="radio" name="admin-tab" id="admin-radio-notifications" value="notifications" class="admin-radio-hidden" />
+              <span class="admin-tab-text">Notifications</span>
+            </label>
           </div>
+        </div>
+
+        <div class="admin-tab-content hidden" id="admin-tab-notifications">
+          <div class="admin-reset-requests" id="admin-reset-requests"></div>
         </div>
 
         <!-- PARTICIPANTS TAB CONTENT -->
         <div class="admin-tab-content" id="admin-tab-participants">
-          <div class="admin-reset-requests hidden" id="admin-reset-requests"></div>
           <div class="admin-submissions-grid" id="admin-submissions-grid">
             <div class="uiv-loader-wrap" id="admin-loading" aria-live="polite">
               <div class="uiv-loader">
@@ -670,6 +687,26 @@
         <!-- ADMIN ABUSE TAB CONTENT -->
         <div class="admin-tab-content hidden" id="admin-tab-abuse">
           <div class="admin-abuse-wrap">
+
+            <!-- Edit participant account details -->
+            <form class="admin-abuse-section admin-profile-edit" id="admin-profile-edit-form">
+              <h2 class="admin-abuse-heading">Edit Participant Account</h2>
+              <p class="admin-abuse-desc">Update a participant's username or recovery email.</p>
+              <label class="admin-edit-label" for="admin-profile-target">Current username</label>
+              <input type="text" id="admin-profile-target" class="round-input admin-ip-input" placeholder="Username to find" minlength="3" maxlength="30" required autocomplete="off" />
+              <div class="admin-profile-edit-fields">
+                <div>
+                  <label class="admin-edit-label" for="admin-profile-new-username">New username</label>
+                  <input type="text" id="admin-profile-new-username" class="round-input admin-ip-input" placeholder="Leave blank to keep" minlength="3" maxlength="30" autocomplete="off" />
+                </div>
+                <div>
+                  <label class="admin-edit-label" for="admin-profile-new-email">Email</label>
+                  <input type="email" id="admin-profile-new-email" class="round-input admin-ip-input" placeholder="Add or update recovery email" autocomplete="email" />
+                </div>
+              </div>
+              <button class="btn admin-ip-btn admin-profile-edit-submit" id="admin-profile-edit-submit" type="submit">Save Account Details</button>
+              <p class="admin-profile-edit-status" id="admin-profile-edit-status" role="status" aria-live="polite"></p>
+            </form>
 
             <!-- Ban IP Section -->
             <div class="admin-abuse-section">
@@ -750,7 +787,7 @@
             <input type="text" id="reg-username" class="round-input" placeholder="Username" required minlength="3" maxlength="30" autocomplete="username" />
           </div>
           <div class="input-group">
-            <input type="email" id="reg-email" class="round-input" placeholder="Email (optional — for password recovery)" autocomplete="email" />
+            <input type="email" id="reg-email" class="round-input" placeholder="Email (optional - for password recovery)" autocomplete="email" />
           </div>
           <div class="input-group">
             <input type="password" id="reg-password" class="round-input" placeholder="Password (min 6 chars)" required minlength="6" autocomplete="new-password" />
@@ -800,7 +837,7 @@
             <input type="text" id="forgot-username" class="round-input" placeholder="Username or email" autocomplete="username" />
           </div>
           <div class="modal-actions">
-            <button type="button" class="btn btn-cancel" id="btn-forgot-back">← Back</button>
+            <button type="button" class="btn btn-cancel" id="btn-forgot-back">Back</button>
             <button type="button" class="btn btn-submit" id="btn-forgot-send">Send Link</button>
           </div>
         </div>
@@ -813,31 +850,63 @@
     <!-- SIZE ERROR POPUP -->
     <div class="modal-backdrop hidden" id="size-error-modal">
       <div class="modal-card size-error-card" role="alertdialog">
-        <p class="size-error-icon">⚠️</p>
+        <p class="size-error-icon">!</p>
         <h3 class="size-error-title">File Too Large</h3>
         <p class="size-error-msg" id="size-error-msg">The selected file exceeds the maximum allowed size.</p>
         <button class="btn btn-submit" id="btn-size-error-ok">Got it</button>
       </div>
     </div>
 
-    <!-- Admin judging full-view modal -->
+    <!-- Post viewer -->
     <div class="modal-backdrop lightbox-backdrop hidden" id="judging-lightbox" role="dialog" aria-modal="true" aria-label="Contest photo full view">
       <div class="lightbox-card">
         <div class="lightbox-topbar">
           <div class="lightbox-meta-head">
-            <span class="lightbox-user" id="lightbox-user">@photographer</span>
-            <span class="lightbox-badge" id="lightbox-category">Category</span>
             <span class="lightbox-badge lightbox-badge-edited hidden" id="lightbox-edited">Edited</span>
           </div>
           <div class="lightbox-controls">
-            <button type="button" class="lightbox-btn" id="lightbox-zoom-btn">Inspect at 100%</button>
-            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close">×</button>
+            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close"><span aria-hidden="true">&times;</span></button>
           </div>
         </div>
-        <div class="lightbox-stage" id="lightbox-stage"><img class="lightbox-img" id="lightbox-img" alt="Submission full view" decoding="async" /></div>
-        <div class="lightbox-caption"><h3 class="lightbox-title" id="lightbox-title"></h3><p class="lightbox-desc hidden" id="lightbox-desc"></p></div>
+        <div class="lightbox-stage" id="lightbox-stage"><img class="lightbox-img" id="lightbox-img" alt="Contest photo" decoding="async" /></div>
+        <div class="lightbox-caption" id="lightbox-caption"><h3 class="lightbox-title" id="lightbox-title"></h3><p class="lightbox-category-line" id="lightbox-category"></p><p class="lightbox-desc hidden" id="lightbox-desc"></p></div>
       </div>
     </div>
 
+    <div class="post-browser hidden" id="post-browser" role="region" aria-label="Photo browser">
+      <div class="post-browser-shell">
+        <div class="post-browser-topbar">
+          <button class="post-close" id="post-browser-close" type="button" aria-label="Close photo browser">&times;</button>
+          <div class="post-filter-wrap">
+            <button class="post-menu" id="post-menu" type="button" aria-label="Filter by category" aria-expanded="false"><span></span><span></span><span></span></button>
+            <div class="post-filter-popover hidden" id="post-filter-popover" role="menu"></div>
+          </div>
+        </div>
+        <button class="post-arrow post-arrow-prev" id="post-prev" type="button" aria-label="Previous photo">&#8592;</button>
+        <div class="post-media" id="post-media"><img id="post-image" alt="Contest photograph" decoding="async" /></div>
+        <button class="post-arrow post-arrow-next" id="post-next" type="button" aria-label="Next photo">&#8594;</button>
+        <div class="post-description-drawer" id="post-description-drawer">
+          <div class="post-drawer-grab" aria-hidden="true"></div>
+          <h2 id="post-title"></h2><p id="post-category"></p><p id="post-description"></p>
+          <div class="post-like-row">
+            <div class="contest-heart" title="Like">
+              <input type="checkbox" class="contest-heart-checkbox" id="post-like" aria-label="Like this photo">
+              <div class="contest-heart-svg">
+                <svg viewBox="0 0 24 24" class="contest-heart-outline" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Zm-3.585,18.4a2.973,2.973,0,0,1-3.83,0C4.947,16.006,2,11.87,2,8.967a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,8.967a1,1,0,0,0,2,0,4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,8.967C22,11.87,19.053,16.006,13.915,20.313Z"></path></svg>
+                <svg viewBox="0 0 24 24" class="contest-heart-filled" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg>
+                <svg class="contest-heart-celebrate" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 10l10 10M10 50h10M20 80l10-10M90 10L80 20M90 50H80M80 80L70 70"></path></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="site-footer post-site-footer">
+        <div class="footer-inner">
+          <div class="footer-copy"><p class="footer-brand-name">Beyond The Frame</p><p class="footer-tagline">Get good photos</p></div>
+          <img src="/assets/logo-nav-bMDuSjxr.png" alt="Beyond The Frame" class="footer-logo-img" width="122" height="38" loading="lazy" decoding="async" />
+        </div>
+      </footer>
+    </div>
+
   </body>
 </html>

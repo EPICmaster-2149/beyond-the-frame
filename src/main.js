@@ -185,6 +185,23 @@ const sizeErrorModal = document.getElementById('size-error-modal');
 const sizeErrorMsg  = document.getElementById('size-error-msg');
 const btnSizeErrorOk = document.getElementById('btn-size-error-ok');
 
+// Daily anonymous showcase and public post browser
+const coverflowStage = document.getElementById('coverflow-stage');
+const coverflowPrev = document.getElementById('coverflow-prev');
+const coverflowNext = document.getElementById('coverflow-next');
+const showcaseEmpty = document.getElementById('showcase-empty');
+const postBrowser = document.getElementById('post-browser');
+const postImage = document.getElementById('post-image');
+const postMedia = document.getElementById('post-media');
+const postTitle = document.getElementById('post-title');
+const postCategory = document.getElementById('post-category');
+const postDescription = document.getElementById('post-description');
+const postLike = document.getElementById('post-like');
+const postDrawer = document.getElementById('post-description-drawer');
+const postFilterPopover = document.getElementById('post-filter-popover');
+const postMenu = document.getElementById('post-menu');
+const dashLikedSubmissions = document.getElementById('dash-liked-submissions');
+
 // (Doomsday submission window clock below)
 
 /* ==========================================================================
@@ -430,6 +447,8 @@ function showView(viewName) {
   dashboardView.classList.add('hidden');
   adminView.classList.add('hidden');
   resetView.classList.add('hidden');
+  postBrowser?.classList.add('hidden');
+  document.body.classList.remove('post-browser-open');
 
   if (viewName === 'home') {
     homeView.classList.remove('hidden');
@@ -466,6 +485,10 @@ function showView(viewName) {
     loadAdminData();
   } else if (viewName === 'reset') {
     resetView.classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (viewName === 'browse') {
+    postBrowser?.classList.remove('hidden');
+    syncNavPill('rules');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
@@ -1364,10 +1387,321 @@ async function loadExistingSubmissions() {
 
     // Show slide nav if any loaded
     if (slides.some(s => s.imageUrl)) slideNav.classList.remove('hidden');
+    renderDashboardLikeCards(data);
   } catch {} finally {
     setDashLoading(false);
   }
 }
+
+/* ===========================================================================
+   DAILY PHOTO SHOWCASE + ANONYMOUS POST BROWSER
+   =========================================================================== */
+let dailyPhotos = [];
+let showcaseIndex = 0;
+let showcaseLoaded = false;
+let showcaseDrag = null;
+let galleryAutoplayTimer = null;
+let galleryAutoplayResume = null;
+let galleryGestureSwiped = false;
+let postSourcePhotos = [];
+let postPhotos = [];
+let postIndex = 0;
+let postCategoryFilter = 'All';
+let postTouchX = null;
+let postOrigin = 'home';
+let postOriginScroll = 0;
+const PHOTO_CATEGORIES = ['Nature', 'Astrophotography', 'Portraits', 'Urban style', 'Miniature', 'Structure', 'Clouds', 'Urban Theme', 'Structures', 'Miniatures', 'Urban'];
+
+function normalisePhoto(photo) {
+  return { ...photo, image_layout: photo.image_layout || (photo.is_landscape ? 'landscape' : 'portrait') };
+}
+
+async function fetchDailyPhotos() {
+  if (showcaseLoaded) return dailyPhotos;
+  try {
+    // The database function deterministically chooses a different set each day;
+    // it does not save a cache table or duplicate Cloudinary assets.
+    const { data, error } = await supabase.rpc('get_daily_random_photos');
+    if (error) throw error;
+    dailyPhotos = Array.isArray(data) ? data.map(normalisePhoto) : [];
+    showcaseLoaded = true;
+  } catch (error) {
+    // Keeps the local preview usable before the accompanying migration is run.
+    const { data } = await supabase.from('submissions')
+      .select('id,image_url,category,is_color_graded,image_layout,title,description,created_at')
+      .limit(100);
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const score = photo => {
+      let hash = 0; const value = `${photo.id}-${day}`;
+      for (let i = 0; i < value.length; i++) hash = ((hash << 5) - hash + value.charCodeAt(i)) | 0;
+      return hash;
+    };
+    dailyPhotos = (data || []).sort((a, b) => score(a) - score(b)).slice(0, 10).map(normalisePhoto);
+    showcaseLoaded = true;
+  }
+  return dailyPhotos;
+}
+
+function cardTransform(offset) {
+  const magnitude = Math.abs(offset);
+  const direction = Math.sign(offset) || 1;
+  // Follow an arc: cards drop and recede around the focused card instead of
+  // sliding along one flat line.
+  const x = direction * (window.innerWidth < 600 ? 16 : 60) * Math.sin(Math.min(magnitude, 3) * .65);
+  const y = Math.min(54, magnitude * magnitude * 8);
+  const z = 120 - Math.min(320, magnitude * 92);
+  const rotation = offset === 0 ? 0 : direction * Math.min(42, 24 + magnitude * 6);
+  const scale = offset === 0 ? 1.04 : Math.max(.54, .82 - (magnitude - 1) * .08);
+  return `translate(-50%, -50%) translateX(${x}%) translateY(${y}px) translateZ(${z}px) rotateY(${rotation}deg) scale(${scale})`;
+}
+
+function renderCoverflow() {
+  if (!coverflowStage) return;
+  showcaseEmpty?.classList.toggle('hidden', dailyPhotos.length > 0);
+  const existing = coverflowStage.querySelectorAll('.coverflow-card');
+  if (existing.length !== dailyPhotos.length) {
+    coverflowStage.replaceChildren();
+    dailyPhotos.forEach((photo, index) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'coverflow-card';
+      card.dataset.index = String(index);
+      const img = document.createElement('img');
+      img.alt = photo.title || photo.category || 'Contest photograph';
+      img.className = photo.image_layout === 'landscape' ? 'is-landscape' : '';
+      applyProgressiveImage(img, card, photo.image_url, { variant: 'thumb', eager: Math.abs(index - showcaseIndex) < 2 });
+      const title = document.createElement('span');
+      title.className = 'coverflow-title';
+      title.textContent = photo.title || photo.category || 'Untitled';
+      card.append(img, title);
+      card.addEventListener('click', () => {
+        if (galleryGestureSwiped) { galleryGestureSwiped = false; return; }
+        openPostBrowser(dailyPhotos, index);
+      });
+      coverflowStage.appendChild(card);
+    });
+  }
+
+  coverflowStage.querySelectorAll('.coverflow-card').forEach((card, index) => {
+    let offset = index - showcaseIndex;
+    // Select the shortest route around the looping arc.
+    if (offset > dailyPhotos.length / 2) offset -= dailyPhotos.length;
+    if (offset < -dailyPhotos.length / 2) offset += dailyPhotos.length;
+    const visible = Math.abs(offset) <= 5;
+    card.classList.toggle('is-active', offset === 0);
+    card.style.transform = cardTransform(offset);
+    card.style.opacity = visible ? String(Math.max(.62, .98 - Math.abs(offset) * .09)) : '0';
+    card.style.zIndex = String(100 - Math.abs(offset));
+    card.style.pointerEvents = visible ? 'auto' : 'none';
+    card.style.visibility = visible ? 'visible' : 'hidden';
+    card.setAttribute('aria-label', `${offset === 0 ? 'Open' : 'Browse'} ${dailyPhotos[index].title || dailyPhotos[index].category || 'photo'}`);
+  });
+}
+
+function setShowcaseIndex(next) {
+  if (!dailyPhotos.length) return;
+  showcaseIndex = (next + dailyPhotos.length) % dailyPhotos.length;
+  renderCoverflow();
+}
+
+function stopGalleryAutoplay() {
+  if (galleryAutoplayTimer) clearInterval(galleryAutoplayTimer);
+  galleryAutoplayTimer = null;
+}
+
+function startGalleryAutoplay() {
+  stopGalleryAutoplay();
+  if (dailyPhotos.length < 2 || document.hidden) return;
+  galleryAutoplayTimer = setInterval(() => setShowcaseIndex(showcaseIndex + 1), 4800);
+}
+
+function pauseGalleryAutoplay() {
+  stopGalleryAutoplay();
+  if (galleryAutoplayResume) clearTimeout(galleryAutoplayResume);
+  galleryAutoplayResume = setTimeout(startGalleryAutoplay, 7000);
+}
+
+async function initMainPhotoGallery() {
+  await fetchDailyPhotos();
+  showcaseIndex = Math.min(showcaseIndex, Math.max(0, dailyPhotos.length - 1));
+  renderCoverflow();
+  startGalleryAutoplay();
+}
+
+function createHeartMarkup(id, count, disabled = true) {
+  return `<div class="contest-heart ${disabled ? 'is-static' : ''}" title="Likes"><input class="contest-heart-checkbox" id="${id}" type="checkbox" ${disabled ? 'disabled' : ''} aria-label="Like"><div class="contest-heart-svg"><svg viewBox="0 0 24 24" class="contest-heart-outline" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg><svg viewBox="0 0 24 24" class="contest-heart-filled" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg><svg class="contest-heart-celebrate" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 10l10 10M10 50h10M20 80l10-10M90 10L80 20M90 50H80M80 80L70 70"></path></svg></div></div><span class="like-count">${count}</span>`;
+}
+
+async function fetchLikeCounts(ids) {
+  if (!ids.length) return {};
+  const { data, error } = await supabase.rpc('get_submission_like_counts', { p_submission_ids: ids });
+  if (error) return {};
+  return Object.fromEntries((data || []).map(row => [row.submission_id, Number(row.like_count)]));
+}
+
+async function renderDashboardLikeCards(submissions) {
+  if (!dashLikedSubmissions) return;
+  if (!submissions?.length) { dashLikedSubmissions.classList.add('hidden'); return; }
+  const counts = await fetchLikeCounts(submissions.map(sub => sub.id));
+  dashLikedSubmissions.innerHTML = '<h3>Your photos</h3>';
+  const grid = document.createElement('div');
+  grid.className = 'dash-liked-grid';
+  submissions.forEach(sub => {
+    const card = document.createElement('article');
+    card.className = 'dash-liked-card';
+    const img = document.createElement('img');
+    img.alt = sub.title || sub.category || 'Submitted photo';
+    img.className = sub.image_layout === 'landscape' ? 'is-landscape' : '';
+    applyProgressiveImage(img, card, sub.image_url, { variant: 'thumb' });
+    const meta = document.createElement('div');
+    meta.className = 'dash-liked-meta';
+    meta.innerHTML = createHeartMarkup(`dash-like-${sub.id}`, counts[sub.id] || 0);
+    card.append(img, meta); grid.appendChild(card);
+  });
+  dashLikedSubmissions.appendChild(grid);
+  dashLikedSubmissions.classList.remove('hidden');
+}
+
+async function syncPostLike(photo) {
+  if (!postLike) return;
+  postLike.checked = false;
+  if (!currentUser || !photo?.id) return;
+  const { data } = await supabase.from('submission_likes').select('submission_id').eq('submission_id', photo.id).eq('user_id', currentUser.id).maybeSingle();
+  if (postPhotos[postIndex]?.id === photo.id) postLike.checked = !!data;
+}
+
+function renderPostFilters() {
+  if (!postFilterPopover) return;
+  const categories = ['All', ...new Set([...PHOTO_CATEGORIES, ...postSourcePhotos.map(p => p.category).filter(Boolean)])];
+  postFilterPopover.innerHTML = '<p class="post-filter-title">Filter photos</p>';
+  categories.forEach(category => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.textContent = category;
+    button.className = category === postCategoryFilter ? 'selected' : '';
+    button.addEventListener('click', () => {
+      postCategoryFilter = category;
+      postPhotos = category === 'All' ? [...postSourcePhotos] : postSourcePhotos.filter(p => p.category === category);
+      postIndex = 0;
+      postFilterPopover.classList.add('hidden'); postMenu?.setAttribute('aria-expanded', 'false');
+      if (postMenu) postMenu.title = category === 'All' ? 'Filter by category' : `Filter: ${category}`;
+      renderPost();
+    });
+    postFilterPopover.appendChild(button);
+  });
+}
+
+function renderPost() {
+  const photo = postPhotos[postIndex];
+  if (!photo) {
+    postMedia?.classList.add('is-empty');
+    postImage?.removeAttribute('src');
+    postTitle.textContent = 'No photos in this category yet';
+    postCategory.textContent = postCategoryFilter;
+    postDescription.textContent = '';
+    postDescription.classList.add('hidden');
+    postLike?.closest('.post-like-row')?.classList.add('hidden');
+    return;
+  }
+  postMedia?.classList.remove('is-empty');
+  postLike?.closest('.post-like-row')?.classList.remove('hidden');
+  const decoded = decodeSubmissionMeta(photo.description, photo.title);
+  postTitle.textContent = decoded.title || photo.category || 'Untitled';
+  postCategory.textContent = photo.category || '';
+  postDescription.textContent = decoded.description || '';
+  postDescription.classList.toggle('hidden', !decoded.description);
+  postImage.classList.toggle('is-landscape', photo.image_layout === 'landscape');
+  postImage.alt = decoded.title || photo.category || 'Contest photograph';
+  postImage.style.width = '';
+  postImage.style.height = '';
+  postImage.addEventListener('load', fitPostImage, { once: true });
+  applyProgressiveImage(postImage, postMedia, photo.image_url, { variant: 'thumb', eager: true });
+  if (postImage.complete) requestAnimationFrame(fitPostImage);
+  syncPostLike(photo);
+}
+
+function fitPostImage() {
+  if (!postImage?.classList.contains('is-landscape') || !postMedia || !postImage.naturalWidth || !postImage.naturalHeight) return;
+  const mediaStyle = getComputedStyle(postMedia);
+  const stageWidth = postMedia.clientWidth - parseFloat(mediaStyle.paddingLeft) - parseFloat(mediaStyle.paddingRight);
+  const stageHeight = postMedia.clientHeight - parseFloat(mediaStyle.paddingTop) - parseFloat(mediaStyle.paddingBottom);
+  // A 90° rotation swaps the rendered dimensions. Size it against those
+  // swapped bounds before rotating so neither axis can spill out of the frame.
+  const scale = Math.min(stageWidth / postImage.naturalHeight, stageHeight / postImage.naturalWidth);
+  postImage.style.width = `${Math.floor(postImage.naturalWidth * scale)}px`;
+  postImage.style.height = `${Math.floor(postImage.naturalHeight * scale)}px`;
+}
+
+function openPostBrowser(photos, index = 0) {
+  postSourcePhotos = (photos || []).map(normalisePhoto);
+  postCategoryFilter = 'All'; postPhotos = [...postSourcePhotos]; postIndex = Math.max(0, index);
+  if (!postPhotos.length) return;
+  if (postMenu) postMenu.title = 'Filter by category';
+  postOrigin = !adminView.classList.contains('hidden') ? 'admin' : !dashboardView.classList.contains('hidden') ? 'dashboard' : 'home';
+  postOriginScroll = window.scrollY;
+  showView('browse');
+  renderPostFilters(); renderPost();
+}
+
+function closePostBrowser() {
+  if (postOrigin === 'home') {
+    postBrowser?.classList.add('hidden');
+    homeView.classList.remove('hidden');
+    syncNavPill('rules');
+    window.scrollTo({ top: postOriginScroll, behavior: 'auto' });
+    updateHeroScrollVisibility();
+  } else {
+    showView(postOrigin);
+  }
+}
+function movePost(direction) { if (postPhotos.length) { postIndex = (postIndex + direction + postPhotos.length) % postPhotos.length; renderPost(); } }
+
+coverflowStage?.addEventListener('pointerdown', event => { showcaseDrag = { x: event.clientX, y: event.clientY }; });
+coverflowStage?.addEventListener('pointerup', event => {
+  if (!showcaseDrag) return;
+  const dx = event.clientX - showcaseDrag.x; const dy = event.clientY - showcaseDrag.y; showcaseDrag = null;
+  if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) {
+    galleryGestureSwiped = true;
+    setShowcaseIndex(showcaseIndex + (dx < 0 ? 1 : -1));
+  }
+});
+coverflowStage?.addEventListener('pointercancel', () => { showcaseDrag = null; });
+coverflowPrev?.addEventListener('click', () => { setShowcaseIndex(showcaseIndex - 1); pauseGalleryAutoplay(); });
+coverflowNext?.addEventListener('click', () => { setShowcaseIndex(showcaseIndex + 1); pauseGalleryAutoplay(); });
+coverflowStage?.addEventListener('pointerdown', pauseGalleryAutoplay);
+coverflowStage?.addEventListener('mouseenter', stopGalleryAutoplay);
+coverflowStage?.addEventListener('mouseleave', startGalleryAutoplay);
+coverflowStage?.addEventListener('focusin', stopGalleryAutoplay);
+coverflowStage?.addEventListener('focusout', startGalleryAutoplay);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopGalleryAutoplay(); else startGalleryAutoplay(); });
+postMenu?.addEventListener('click', () => { const hidden = postFilterPopover.classList.toggle('hidden'); postMenu.setAttribute('aria-expanded', String(!hidden)); });
+document.getElementById('post-browser-close')?.addEventListener('click', closePostBrowser);
+document.getElementById('post-prev')?.addEventListener('click', () => movePost(-1));
+document.getElementById('post-next')?.addEventListener('click', () => movePost(1));
+postLike?.addEventListener('change', async () => {
+  const photo = postPhotos[postIndex];
+  if (!currentUser) { postLike.checked = false; openAuthModal('login'); return; }
+  const query = postLike.checked
+    ? supabase.from('submission_likes').insert({ submission_id: photo.id, user_id: currentUser.id })
+    : supabase.from('submission_likes').delete().eq('submission_id', photo.id).eq('user_id', currentUser.id);
+  const { error } = await query;
+  if (error) { postLike.checked = !postLike.checked; showToast('Could not update like.', true); }
+});
+function bindPostSwipe(element) {
+  element?.addEventListener('pointerdown', event => { postTouchX = event.clientX; });
+  element?.addEventListener('pointerup', event => {
+    if (postTouchX !== null && Math.abs(event.clientX - postTouchX) > 55) movePost(event.clientX < postTouchX ? 1 : -1);
+    postTouchX = null;
+  });
+}
+bindPostSwipe(postMedia);
+bindPostSwipe(postDrawer);
+window.addEventListener('keydown', event => {
+  if (!postBrowser?.classList.contains('hidden')) { if (event.key === 'ArrowLeft') movePost(-1); if (event.key === 'ArrowRight') movePost(1); if (event.key === 'Escape') closePostBrowser(); }
+  else if (document.activeElement === coverflowStage) { if (event.key === 'ArrowLeft') setShowcaseIndex(showcaseIndex - 1); if (event.key === 'ArrowRight') setShowcaseIndex(showcaseIndex + 1); }
+});
+window.addEventListener('resize', () => {
+  if (!postBrowser?.classList.contains('hidden')) requestAnimationFrame(fitPostImage);
+});
 
 /* ==========================================================================
    ADMIN DASHBOARD
@@ -1496,6 +1830,7 @@ async function loadAdminData() {
     const { data: registeredProfiles, error: profileError } = await supabase.from('profiles').select('id,username,email,ip_address,avatar_url,created_at').order('created_at', { ascending: false });
     if (profileError) throw profileError;
     const submissions = data || [];
+    const likeCounts = await fetchLikeCounts(submissions.map(sub => sub.id));
     // Group by user_id
     const userMap = {};
     for (const sub of submissions) {
@@ -1590,7 +1925,7 @@ async function loadAdminData() {
         thumb.alt = sub.category;
         thumb.loading = 'lazy';
         thumb.decoding = 'async';
-        thumb.addEventListener('click', () => openJudgingLightbox(sub, profile, decoded));
+        thumb.addEventListener('click', () => openPostBrowser(photos, photos.indexOf(sub)));
 
         const label = document.createElement('span');
         label.className = 'admin-photo-label';
@@ -1611,6 +1946,10 @@ async function loadAdminData() {
 
         item.appendChild(thumb);
         item.appendChild(label);
+        const likes = document.createElement('div');
+        likes.className = 'admin-photo-likes';
+        likes.innerHTML = createHeartMarkup(`admin-like-${sub.id}`, likeCounts[sub.id] || 0);
+        item.appendChild(likes);
         item.appendChild(delBtn);
         photosRow.appendChild(item);
       }
@@ -1883,6 +2222,7 @@ initNavIndicator();
 initRulesScrollSpy();
 initGuidelinesDropdown();
 initMobileTapAnimations();
+initMainPhotoGallery();
 checkResetPasswordHash();
 
 supabase.auth.getSession().then(({ data: { session } }) => {

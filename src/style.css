@@ -1561,6 +1561,8 @@ html, body {
   border-radius: var(--radius-lg);
   max-height: 70vh;
 }
+.photo-slot.has-photo:has(.photo-preview.is-landscape) { min-height: min(62vw, 360px); }
+.photo-preview.is-landscape { transform: rotate(90deg); transform-origin: center; }
 
 .photo-settings {
   margin-top: 20px;
@@ -2535,5 +2537,72 @@ html, body {
   .lightbox-img { max-height: 68svh; }
   .lightbox-controls { margin-left: auto; }
   .lightbox-btn { font-size: .74rem; padding: 7px 9px; }
+}
+
+/* ===========================================================================
+   DAILY COVERFLOW / POST BROWSER (scoped so supplied heart styles cannot leak)
+   =========================================================================== */
+.post-browser-open { overflow: hidden; }
+.main-photo-gallery { min-height: 700px; overflow: hidden; }
+.main-photo-gallery .gallery-heading { margin: 0 0 48px; padding: 42px 0 28px; }
+.coverflow-wrap { position: relative; }
+.coverflow-stage { position: relative; width: 100%; height: min(66svh, 520px); perspective: 1200px; transform-style: preserve-3d; touch-action: pan-y; outline: none; }
+.coverflow-card { position: absolute; top: 56%; left: 50%; width: min(62vw, 330px); aspect-ratio: 3 / 4; isolation: isolate; overflow: hidden; border: 1px solid rgba(255,255,255,.2); border-radius: 16px; padding: 0; background: var(--color-charcoal); cursor: pointer; transform-origin: center; transition: transform .95s cubic-bezier(.16, 1, .3, 1), opacity .55s cubic-bezier(.22,1,.36,1), visibility 0s linear .55s; will-change: transform, opacity; backface-visibility: hidden; }
+.coverflow-card.is-active { box-shadow: 0 21px 40px rgba(0,0,0,.52); }
+.coverflow-card:not(.is-active) { box-shadow: 0 14px 28px rgba(0,0,0,.38); }
+.coverflow-card img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .55s cubic-bezier(.22,1,.36,1); }
+.coverflow-card img.is-landscape { transform: rotate(90deg) scale(1.38); }
+.coverflow-title { position: absolute; right: 0; bottom: 0; left: 0; z-index: 2; padding: 30px 14px 13px; color: var(--color-white); text-align: left; font: 800 1rem/1.2 var(--font-display); opacity: 0; background: linear-gradient(transparent, rgba(0,0,0,.72)); transform: translateY(8px); transition: opacity .32s ease .28s, transform .4s cubic-bezier(.16,1,.3,1) .28s; }
+.coverflow-card.is-active .coverflow-title { opacity: 1; transform: translateY(0); }
+.showcase-empty { padding-top: 220px; color: var(--color-dim); text-align: center; }
+.gallery-arrow { position: absolute; z-index: 120; top: 50%; width: 46px; height: 46px; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; background: rgba(4,7,13,.94); color: var(--color-white); font-size: 1.2rem; cursor: pointer; transform: translateY(-50%); transition: transform .25s ease, background-color .25s ease, border-color .25s ease; }
+.gallery-arrow:hover { border-color: var(--color-gold); background: var(--color-navy); transform: translateY(-50%) scale(1.08); }.gallery-arrow:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }.gallery-arrow-prev { left: 2%; }.gallery-arrow-next { right: 2%; }
+
+.post-browser { position: relative; z-index: 6; min-height: 100svh; padding: 92px 24px 0; background: linear-gradient(145deg, var(--color-void), #071321 58%, var(--color-blackish)); animation: postPageIn .48s cubic-bezier(.16,1,.3,1) both; }
+@keyframes postPageIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+.post-browser-shell { position: relative; display: flex; align-items: center; justify-content: center; width: min(100%, 1120px); height: min(74svh, 780px); margin: 0 auto; overflow: hidden; border: 1px solid var(--color-border); border-radius: 22px; background: #03060b; box-shadow: 0 26px 65px rgba(0,0,0,.38); }
+.post-browser-topbar { position: absolute; z-index: 5; top: 0; right: 0; left: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: linear-gradient(rgba(0,0,0,.62), transparent); }
+.post-close { border: 0; background: transparent; color: var(--color-muted); cursor: pointer; font: 300 2rem/1 var(--font-sans); transition: color .2s ease, transform .2s ease; }.post-close:hover { color: var(--color-white); transform: scale(1.12); }
+.post-filter-wrap { position: relative; }
+.post-menu { display: grid; gap: 3px; width: 36px; padding: 9px; border: 0; border-radius: 50%; background: rgba(5,10,18,.7); cursor: pointer; }
+.post-menu span { display: block; width: 4px; height: 4px; border-radius: 50%; background: var(--color-white); }
+.post-filter-popover { position: absolute; top: 42px; right: 0; min-width: 155px; max-height: 60svh; overflow: auto; padding: 5px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-charcoal); box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+.post-filter-title { padding: 8px 10px 5px; color: var(--color-gold); font: 800 .65rem/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.post-filter-popover button { display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--color-muted); text-align: left; font: 700 .84rem var(--font-sans); cursor: pointer; }
+.post-filter-popover button:hover, .post-filter-popover button.selected { color: var(--color-void); background: var(--color-gold); }
+.post-media { display: grid; place-items: center; width: 100%; height: 100%; padding: 64px 90px 148px; overflow: hidden; }
+.post-media.is-empty::after { content: 'No photos in this category yet.'; color: var(--color-dim); font-weight: 700; }
+.post-media img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.post-media img.is-landscape { max-width: none; max-height: none; object-fit: contain; transform: rotate(90deg); }
+.post-description-drawer { position: absolute; right: 14px; bottom: 14px; left: 14px; z-index: 3; max-width: 480px; padding: 15px 17px; border: 1px solid rgba(255,255,255,.14); border-radius: 16px; background: rgba(11,15,22,.76); backdrop-filter: blur(12px); }
+.post-description-drawer h2 { font: 800 1.08rem/1.25 var(--font-display); }
+.post-description-drawer p { margin-top: 4px; color: var(--color-muted); font-size: .84rem; line-height: 1.45; white-space: pre-wrap; }
+#post-category { color: var(--color-gold); font: 800 .68rem/1.2 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.post-drawer-grab { display: none; }
+.post-like-row { display: flex; justify-content: flex-end; margin-top: -34px; }
+.post-arrow { position: absolute; z-index: 4; top: 50%; width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; background: rgba(5,10,18,.72); color: var(--color-white); font-size: 1.2rem; cursor: pointer; transform: translateY(-50%); }
+.post-arrow-prev { left: 16px; }.post-arrow-next { right: 16px; }
+.post-site-footer { width: min(100%, 1120px); margin: 28px auto 0; border-top: 1px solid var(--color-border); background: transparent; }
+
+/* Uiverse-inspired heart, namespaced to this contest. */
+.contest-heart { --heart-color: rgb(255, 91, 137); position: relative; display: inline-block; width: 42px; height: 42px; vertical-align: middle; }
+.contest-heart-checkbox { position: absolute; z-index: 2; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.contest-heart.is-static .contest-heart-checkbox { cursor: default; }
+.contest-heart-svg { display: grid; width: 100%; height: 100%; place-items: center; }
+.contest-heart-outline, .contest-heart-filled { position: absolute; width: 28px; height: 28px; fill: var(--heart-color); }
+.contest-heart-filled, .contest-heart-celebrate { display: none; }
+.contest-heart-celebrate { position: absolute; width: 52px; height: 52px; fill: none; stroke: var(--heart-color); stroke-width: 4px; }
+.contest-heart-checkbox:checked ~ .contest-heart-svg .contest-heart-filled { display: block; animation: contest-heart-filled 1s; }
+.contest-heart-checkbox:checked ~ .contest-heart-svg .contest-heart-outline { display: none; }
+.contest-heart-checkbox:checked ~ .contest-heart-svg .contest-heart-celebrate { display: block; animation: contest-heart-celebrate .5s forwards; }
+@keyframes contest-heart-filled { 0% { transform: scale(0); } 25% { transform: scale(1.2); } 50% { transform: scale(1); filter: brightness(1.5); } }
+@keyframes contest-heart-celebrate { 0% { transform: scale(0); } 50% { opacity: 1; filter: brightness(1.5); } 100% { transform: scale(1.4); opacity: 0; } }
+.like-count { display: inline-block; min-width: 22px; color: var(--color-muted); font: 800 .8rem var(--font-mono); text-align: center; vertical-align: middle; }
+.dash-liked-submissions { margin: 18px 0 6px; }.dash-liked-submissions h3 { margin-bottom: 10px; font: 800 1rem var(--font-display); }.dash-liked-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }.dash-liked-card { overflow: hidden; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-charcoal); }.dash-liked-card > img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }.dash-liked-card > img.is-landscape { transform: rotate(90deg) scale(1.4); }.dash-liked-meta { display: flex; justify-content: center; align-items: center; min-height: 45px; }.admin-photo-likes { display: flex; justify-content: center; align-items: center; }
+
+@media (max-width: 599px) {
+  .main-photo-gallery { min-height: 660px; }.main-photo-gallery .gallery-heading { margin-bottom: 34px; padding: 34px 0 22px; }.coverflow-stage { height: 485px; }.coverflow-card { width: min(68vw, 286px); }.gallery-arrow { width: 40px; height: 40px; }.gallery-arrow-prev { left: 0; }.gallery-arrow-next { right: 0; }
+  .post-browser { min-height: 100svh; padding: 70px 0 0; }.post-browser-shell { width: 100%; height: calc(100svh - 70px); margin: 0; border-right: 0; border-left: 0; border-radius: 0; }.post-media { align-self: start; height: 100%; padding: 60px 14px 188px; }.post-media img { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }.post-media img.is-landscape { max-width: none; max-height: none; }.post-site-footer { margin-top: 0; }
+  .post-description-drawer { right: 0; bottom: 0; left: 0; max-width: none; max-height: 48svh; overflow: auto; padding: 10px 18px 17px; border-right: 0; border-bottom: 0; border-left: 0; border-radius: 18px 18px 0 0; transition: max-height .35s cubic-bezier(.22,1,.36,1); }.post-description-drawer:active { max-height: 75svh; }.post-drawer-grab { display: block; width: 44px; height: 4px; margin: 0 auto 10px; border-radius: 99px; background: var(--color-dim); }.post-description-drawer p { font-size: .82rem; }.post-like-row { margin-top: -30px; }.post-arrow { display: none; }
 }
 
