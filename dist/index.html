@@ -12,8 +12,8 @@
     />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="preconnect" href="https://tjsnjtzcaannryzsxhnf.supabase.co" crossorigin />
-    <script type="module" crossorigin src="/assets/index-BtKbx0Nj.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-D_zCnKtc.css">
+    <script type="module" crossorigin src="/assets/index-wVfz_kna.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D1TiFkRJ.css">
   </head>
   <body>
     <!-- Fixed Still Hero Background (Cropped per viewport, dark vignette overlay) -->
@@ -176,6 +176,7 @@
                   <div class="coverflow-stage" id="coverflow-stage" tabindex="0" aria-label="Photo carousel. Use left and right arrow keys to browse."></div>
                   <button class="gallery-arrow gallery-arrow-next" id="coverflow-next" type="button" aria-label="Next photo">&#8594;</button>
                 </div>
+                <p class="gallery-swipe-hint">Click image to view and swipe to view others</p>
                 <p class="showcase-empty hidden" id="showcase-empty">No submitted photos are available yet.</p>
               </section>
               <section id="about" class="overlay-section about-section">
@@ -876,19 +877,27 @@
     <div class="post-browser hidden" id="post-browser" role="region" aria-label="Photo browser">
       <div class="post-browser-shell">
         <div class="post-browser-topbar">
-          <button class="post-close" id="post-browser-close" type="button" aria-label="Close photo browser">&times;</button>
+          <button class="post-close" id="post-browser-close" type="button" aria-label="Back to photo gallery"><span aria-hidden="true">&#8592;</span><span>Back</span></button>
           <div class="post-filter-wrap">
             <button class="post-menu" id="post-menu" type="button" aria-label="Filter by category" aria-expanded="false"><span></span><span></span><span></span></button>
             <div class="post-filter-popover hidden" id="post-filter-popover" role="menu"></div>
           </div>
         </div>
-        <button class="post-arrow post-arrow-prev" id="post-prev" type="button" aria-label="Previous photo">&#8592;</button>
-        <div class="post-media" id="post-media"><img id="post-image" alt="Contest photograph" decoding="async" /></div>
-        <button class="post-arrow post-arrow-next" id="post-next" type="button" aria-label="Next photo">&#8594;</button>
+        <div class="post-media" id="post-media">
+          <div class="post-image-frame" id="post-image-frame">
+            <button class="post-arrow post-arrow-prev" id="post-prev" type="button" aria-label="Previous photo">&#8592;</button>
+            <img id="post-image" alt="Contest photograph" decoding="async" />
+            <button class="post-arrow post-arrow-next" id="post-next" type="button" aria-label="Next photo">&#8594;</button>
+          </div>
+        </div>
         <div class="post-description-drawer" id="post-description-drawer">
           <div class="post-drawer-grab" aria-hidden="true"></div>
-          <h2 id="post-title"></h2><p id="post-category"></p><p id="post-description"></p>
-          <div class="post-like-row">
+          <div class="post-details-content">
+            <h2 id="post-title"></h2>
+            <div class="post-tags" id="post-category" aria-label="Photo tags"></div>
+            <p id="post-description"></p>
+          </div>
+          <div class="post-like-row post-like-row-desktop">
             <div class="contest-heart" title="Like">
               <input type="checkbox" class="contest-heart-checkbox" id="post-like" aria-label="Like this photo">
               <div class="contest-heart-svg">
@@ -899,13 +908,17 @@
             </div>
           </div>
         </div>
-      </div>
-      <footer class="site-footer post-site-footer">
-        <div class="footer-inner">
-          <div class="footer-copy"><p class="footer-brand-name">Beyond The Frame</p><p class="footer-tagline">Get good photos</p></div>
-          <img src="/assets/logo-nav-bMDuSjxr.png" alt="Beyond The Frame" class="footer-logo-img" width="122" height="38" loading="lazy" decoding="async" />
+        <div class="post-like-row post-like-row-mobile">
+          <div class="contest-heart" title="Like">
+            <input type="checkbox" class="contest-heart-checkbox" id="post-like-mobile" aria-label="Like this photo">
+            <div class="contest-heart-svg">
+              <svg viewBox="0 0 24 24" class="contest-heart-outline" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Zm-3.585,18.4a2.973,2.973,0,0,1-3.83,0C4.947,16.006,2,11.87,2,8.967a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,8.967a1,1,0,0,0,2,0,4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,8.967C22,11.87,19.053,16.006,13.915,20.313Z"></path></svg>
+              <svg viewBox="0 0 24 24" class="contest-heart-filled" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg>
+              <svg class="contest-heart-celebrate" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 10l10 10M10 50h10M20 80l10-10M90 10L80 20M90 50H80M80 80L70 70"></path></svg>
+            </div>
+          </div>
         </div>
-      </footer>
+      </div>
     </div>
 
   </body>
