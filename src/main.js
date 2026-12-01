@@ -492,7 +492,7 @@ function showView(viewName) {
     postBrowser?.classList.remove('hidden');
     document.body.classList.add('post-browser-open');
     syncNavPill('rules');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }
 }
 
@@ -1411,6 +1411,7 @@ let postPhotos = [];
 let postIndex = 0;
 let postCategoryFilter = 'All';
 let postGesture = null;
+let postLikeUpdateInFlight = false;
 let postOrigin = 'home';
 let postOriginScroll = 0;
 const PHOTO_CATEGORIES = ['Nature', 'Astrophotography', 'Portraits', 'Urban style', 'Miniature', 'Structure', 'Clouds', 'Urban Theme', 'Structures', 'Miniatures', 'Urban'];
@@ -1611,7 +1612,16 @@ function renderPostFilters() {
   });
 }
 
-function renderPost() {
+function playPostTransition(direction = 0) {
+  if (!postImageFrame) return;
+  postImageFrame.classList.remove('is-entering-next', 'is-entering-previous');
+  if (!direction) return;
+  // Restart the animation when a user quickly swipes through several photos.
+  void postImageFrame.offsetWidth;
+  postImageFrame.classList.add(direction > 0 ? 'is-entering-next' : 'is-entering-previous');
+}
+
+function renderPost(direction = 0) {
   const photo = postPhotos[postIndex];
   if (!photo) {
     postMedia?.classList.add('is-empty');
@@ -1626,6 +1636,7 @@ function renderPost() {
   postMedia?.classList.remove('is-empty');
   document.querySelectorAll('.post-like-row').forEach(row => row.classList.remove('hidden'));
   setPostDrawerExpanded(false);
+  playPostTransition(direction);
   const decoded = decodeSubmissionMeta(photo.description, photo.title);
   postTitle.textContent = decoded.title || photo.category || 'Untitled';
   renderPostTags(photo.category);
@@ -1699,7 +1710,7 @@ function closePostBrowser() {
     showView(postOrigin);
   }
 }
-function movePost(direction) { if (postPhotos.length) { postIndex = (postIndex + direction + postPhotos.length) % postPhotos.length; renderPost(); } }
+function movePost(direction) { if (postPhotos.length) { postIndex = (postIndex + direction + postPhotos.length) % postPhotos.length; renderPost(direction); } }
 
 coverflowStage?.addEventListener('pointerdown', event => { showcaseDrag = { x: event.clientX, y: event.clientY }; });
 coverflowStage?.addEventListener('pointerup', event => {
@@ -1727,20 +1738,29 @@ async function updatePostLike(event) {
   const photo = postPhotos[postIndex];
   const checked = event.currentTarget.checked;
   const controls = [postLike, postLikeMobile].filter(Boolean);
+  if (postLikeUpdateInFlight || !photo?.id) {
+    controls.forEach(control => { control.checked = !checked; });
+    return;
+  }
   if (!currentUser) {
     controls.forEach(control => { control.checked = false; });
     openAuthModal('login');
     return;
   }
+  postLikeUpdateInFlight = true;
   controls.forEach(control => { control.checked = checked; });
   const query = checked
-    ? supabase.from('submission_likes').insert({ submission_id: photo.id, user_id: currentUser.id })
+    ? supabase.from('submission_likes').upsert(
+      { submission_id: photo.id, user_id: currentUser.id },
+      { onConflict: 'submission_id,user_id', ignoreDuplicates: true }
+    )
     : supabase.from('submission_likes').delete().eq('submission_id', photo.id).eq('user_id', currentUser.id);
   const { error } = await query;
   if (error) {
     controls.forEach(control => { control.checked = !checked; });
     showToast('Could not update like.', true);
   }
+  postLikeUpdateInFlight = false;
 }
 postLike?.addEventListener('change', updatePostLike);
 postLikeMobile?.addEventListener('change', updatePostLike);
