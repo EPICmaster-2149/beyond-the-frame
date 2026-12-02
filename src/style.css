@@ -336,6 +336,7 @@ html, body {
   pointer-events: none;
 }
 
+
 .hero-center-stack {
   display: flex;
   flex-direction: column;
@@ -2574,6 +2575,7 @@ html, body {
 .post-media { position: relative; display: grid; grid-column: 1; place-items: center; width: 100%; min-width: 0; height: 100%; overflow: visible; touch-action: pan-y; }
 .post-media.is-empty::after { content: 'No photos in this category yet.'; color: var(--color-dim); font-weight: 700; }
 .post-image-frame { position: relative; display: inline-grid; width: fit-content; height: fit-content; max-width: 100%; max-height: 100%; place-items: center; }
+.post-media.is-photo-loading .post-image-frame { opacity: .55; filter: saturate(.8); transition: opacity .16s ease, filter .16s ease; }
 .post-image-frame.is-entering-next { animation: postImageFrameNext .34s cubic-bezier(.16,1,.3,1) both; }
 .post-image-frame.is-entering-previous { animation: postImageFramePrevious .34s cubic-bezier(.16,1,.3,1) both; }
 @keyframes postImageFrameNext { from { opacity: .15; transform: translateX(28px) scale(.985); } to { opacity: 1; transform: translateX(0) scale(1); } }
@@ -2594,19 +2596,19 @@ html, body {
 .post-arrow { position: absolute; z-index: 4; top: 50%; display: grid; width: 45px; height: 45px; place-items: center; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; background: rgba(5,10,18,.75); color: var(--color-white); font-size: 1.25rem; cursor: pointer; transform: translateY(-50%); transition: transform .2s ease, border-color .2s ease, background-color .2s ease; }
 .post-arrow:hover { border-color: var(--color-gold); background: rgba(16,30,48,.94); }.post-arrow:focus-visible, .post-menu:focus-visible, .post-close:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }.post-arrow-prev { left: 16px; }.post-arrow-next { right: 16px; }
 
-/* Uiverse-inspired heart, namespaced to this contest. */
-.contest-heart { --heart-color: rgb(255, 91, 137); position: relative; display: inline-block; width: 42px; height: 42px; vertical-align: middle; }
-.contest-heart-checkbox { position: absolute; z-index: 2; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.contest-heart.is-static .contest-heart-checkbox { cursor: default; }
-.contest-heart-svg { display: grid; width: 100%; height: 100%; place-items: center; }
-.contest-heart-outline, .contest-heart-filled { position: absolute; width: 28px; height: 28px; fill: var(--heart-color); }
-.contest-heart-filled, .contest-heart-celebrate { display: none; }
-.contest-heart-celebrate { position: absolute; width: 52px; height: 52px; fill: none; stroke: var(--heart-color); stroke-width: 4px; }
-.contest-heart-checkbox:checked ~ .contest-heart-svg .contest-heart-filled { display: block; animation: contest-heart-filled 1s; }
-.contest-heart-checkbox:checked ~ .contest-heart-svg .contest-heart-outline { display: none; }
-.contest-heart-checkbox:checked ~ .contest-heart-svg .contest-heart-celebrate { display: block; animation: contest-heart-celebrate .5s forwards; }
-@keyframes contest-heart-filled { 0% { transform: scale(0); } 25% { transform: scale(1.2); } 50% { transform: scale(1); filter: brightness(1.5); } }
-@keyframes contest-heart-celebrate { 0% { transform: scale(0); } 50% { opacity: 1; filter: brightness(1.5); } 100% { transform: scale(1.4); opacity: 0; } }
+/* From Uiverse.io by catraco — plastic-moth-91 (MIT), adapted to the site palette. */
+.heart-container, .contest-heart { --heart-color: rgb(255, 91, 137); position: relative; display: inline-block; width: 42px; height: 42px; vertical-align: middle; }
+.checkbox, .contest-heart-checkbox { position: absolute; z-index: 2; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.heart-container.is-static .checkbox, .contest-heart.is-static .contest-heart-checkbox { cursor: default; }
+.svg-container, .contest-heart-svg { display: grid; width: 100%; height: 100%; place-items: center; }
+.svg-outline, .svg-filled, .contest-heart-outline, .contest-heart-filled { position: absolute; width: 28px; height: 28px; fill: var(--heart-color); }
+.svg-filled, .svg-celebrate, .contest-heart-filled, .contest-heart-celebrate { display: none; }
+.svg-celebrate, .contest-heart-celebrate { position: absolute; width: 52px; height: 52px; fill: none; stroke: var(--heart-color); stroke-width: 4px; }
+.checkbox:checked ~ .svg-container .svg-filled, .contest-heart-checkbox:checked ~ .contest-heart-svg .contest-heart-filled { display: block; animation: keyframes-svg-filled 1s; }
+.checkbox:checked ~ .svg-container .svg-outline, .contest-heart-checkbox:checked ~ .contest-heart-svg .contest-heart-outline { display: none; }
+.checkbox:checked ~ .svg-container .svg-celebrate, .contest-heart-checkbox:checked ~ .contest-heart-svg .contest-heart-celebrate { display: block; animation: keyframes-svg-celebrate .5s forwards; }
+@keyframes keyframes-svg-filled { 0% { transform: scale(0); } 25% { transform: scale(1.2); } 50% { transform: scale(1); filter: brightness(1.5); } }
+@keyframes keyframes-svg-celebrate { 0% { transform: scale(0); } 50% { opacity: 1; filter: brightness(1.5); } 100% { transform: scale(1.4); opacity: 0; } }
 .like-count { display: inline-block; min-width: 22px; color: var(--color-muted); font: 800 .8rem var(--font-mono); text-align: center; vertical-align: middle; }
 .dash-liked-submissions { margin: 18px 0 6px; }.dash-liked-submissions h3 { margin-bottom: 10px; font: 800 1rem var(--font-display); }.dash-liked-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }.dash-liked-card { overflow: hidden; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-charcoal); }.dash-liked-card > img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }.dash-liked-card > img.is-landscape { transform: rotate(90deg) scale(1.4); }.dash-liked-meta { display: flex; justify-content: center; align-items: center; min-height: 45px; }.admin-photo-likes { display: flex; justify-content: center; align-items: center; }
 

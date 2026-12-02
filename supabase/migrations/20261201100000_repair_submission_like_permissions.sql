@@ -27,3 +27,38 @@ CREATE POLICY "Users can remove their own likes"
 
 REVOKE ALL ON TABLE public.submission_likes FROM anon;
 GRANT SELECT, INSERT, DELETE ON TABLE public.submission_likes TO authenticated;
+
+-- Use a single authenticated operation for the public viewer. This keeps the
+-- browser independent of PostgREST upsert behaviour while enforcing the user
+-- identity in the database itself.
+CREATE OR REPLACE FUNCTION public.set_submission_like(
+  p_submission_id uuid,
+  p_liked boolean
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'You must be signed in to like a photo' USING ERRCODE = '28000';
+  END IF;
+
+  IF p_liked THEN
+    INSERT INTO public.submission_likes (submission_id, user_id)
+    VALUES (p_submission_id, v_user_id)
+    ON CONFLICT (submission_id, user_id) DO NOTHING;
+  ELSE
+    DELETE FROM public.submission_likes
+    WHERE submission_id = p_submission_id AND user_id = v_user_id;
+  END IF;
+
+  RETURN p_liked;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_submission_like(uuid, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.set_submission_like(uuid, boolean) TO authenticated;

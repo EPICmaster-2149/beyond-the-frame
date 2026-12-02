@@ -7,6 +7,7 @@ import { uploadToCloudinary, getCloudinaryUrl, applyProgressiveImage } from './c
    ========================================================================== */
 let currentUser    = null;
 let currentProfile = null;
+const SUBMISSION_BACKUP_BUCKET = 'submission-backups';
 
 // 6-slot submission state (3 categories x 2 photos each)
 // imagePath/avatarPath remain available only for legacy Supabase objects.
@@ -1212,6 +1213,29 @@ photoDesc.addEventListener('input', () => {
 /* ==========================================================================
    SAVE & DELETE PHOTO (Supabase)
    ========================================================================== */
+function backupFileName(file) {
+  const extension = (file.name.match(/\.[a-z0-9]+$/i)?.[0] || '.jpg').toLowerCase();
+  return `${crypto.randomUUID()}${extension}`;
+}
+
+async function uploadSubmissionBackup(file) {
+  if (!currentUser || !file) throw new Error('You must be signed in before uploading a backup.');
+  const path = `${currentUser.id}/submissions/${backupFileName(file)}`;
+  const { error } = await supabase.storage.from(SUBMISSION_BACKUP_BUCKET).upload(path, file, {
+    cacheControl: '31536000',
+    contentType: file.type,
+    upsert: false
+  });
+  if (error) throw new Error(`Supabase backup failed: ${error.message}`);
+  return path;
+}
+
+async function removeSubmissionBackup(path) {
+  if (!path) return;
+  const { error } = await supabase.storage.from(SUBMISSION_BACKUP_BUCKET).remove([path]);
+  if (error) throw new Error(`Supabase backup cleanup failed: ${error.message}`);
+}
+
 savePhotoBtn.addEventListener('click', () => saveSlide(currentSlide));
 deletePhotoBtn?.addEventListener('click', () => deleteSlide(currentSlide));
 
@@ -1232,6 +1256,8 @@ async function deleteSlide(idx) {
         .eq('slot', idx + 1);
       if (dbErr) throw dbErr;
     }
+
+    if (slide.imagePath) await removeSubmissionBackup(slide.imagePath);
 
     if (slide.localUrl) URL.revokeObjectURL(slide.localUrl);
     slides[idx] = createEmptySlide();
@@ -1271,15 +1297,20 @@ async function saveSlide(idx) {
   if (savePhotoLabel) savePhotoLabel.textContent = 'Saving...';
   setDashLoading(true);
 
+  let newBackupPath = null;
   try {
     let imageUrl  = slide.imageUrl;
     let cloudinaryPublicId = slide.cloudinaryPublicId;
+    let imagePath = slide.imagePath;
 
-    // Upload new file if changed
+    // Keep an owner-only Supabase Storage original before saving the public
+    // Cloudinary URL and submission metadata.
     if (slide.file) {
+      newBackupPath = await uploadSubmissionBackup(slide.file);
       const uploaded = await uploadToCloudinary(slide.file);
       imageUrl = uploaded.secureUrl;
       cloudinaryPublicId = uploaded.publicId;
+      imagePath = newBackupPath;
     }
 
     // Upsert into submissions with slot (title + optional description encoded cleanly)
@@ -1287,7 +1318,7 @@ async function saveSlide(idx) {
       user_id:         currentUser.id,
       slot:            idx + 1,
       image_url:       imageUrl,
-      image_path:      slide.file ? null : slide.imagePath,
+      image_path:      imagePath,
       cloudinary_public_id: cloudinaryPublicId,
       category:        slide.category,
       is_color_graded: slide.isColorGraded,
@@ -1296,11 +1327,18 @@ async function saveSlide(idx) {
       description:     slide.description.trim()
     }, { onConflict: 'user_id,slot' });
 
-    if (dbErr) throw dbErr;
+    if (dbErr) {
+      if (newBackupPath) await removeSubmissionBackup(newBackupPath).catch(() => {});
+      throw dbErr;
+    }
+
+    if (newBackupPath && slide.imagePath && slide.imagePath !== newBackupPath) {
+      await removeSubmissionBackup(slide.imagePath).catch(() => {});
+    }
 
     // Update state
     slides[idx].imageUrl  = imageUrl;
-    slides[idx].imagePath = null;
+    slides[idx].imagePath = imagePath;
     slides[idx].cloudinaryPublicId = cloudinaryPublicId;
     if (slides[idx].localUrl) URL.revokeObjectURL(slides[idx].localUrl);
     slides[idx].localUrl = null;
@@ -1310,6 +1348,7 @@ async function saveSlide(idx) {
 
     showToast('Photo saved!');
   } catch (err) {
+    if (newBackupPath) await removeSubmissionBackup(newBackupPath).catch(() => {});
     showToast('Save failed: ' + (err.message || 'unknown error'), true);
   } finally {
     setDashLoading(false);
@@ -1323,30 +1362,43 @@ async function autoSaveSlide(idx) {
   const slide = slides[idx];
   if (!slide.file && !slide.imageUrl) return;
   if (!slide.category || !slide.layoutSelected || !slide.title || !slide.title.trim()) return;
+  let newBackupPath = null;
   try {
     let imageUrl  = slide.imageUrl;
     let cloudinaryPublicId = slide.cloudinaryPublicId;
+    let imagePath = slide.imagePath;
     if (slide.file) {
+      newBackupPath = await uploadSubmissionBackup(slide.file);
       const uploaded = await uploadToCloudinary(slide.file);
       imageUrl = uploaded.secureUrl;
       cloudinaryPublicId = uploaded.publicId;
+      imagePath = newBackupPath;
     }
-    await supabase.from('submissions').upsert({
+    const { error } = await supabase.from('submissions').upsert({
       user_id: currentUser.id, slot: idx + 1,
-      image_url: imageUrl, image_path: slide.file ? null : slide.imagePath, cloudinary_public_id: cloudinaryPublicId,
+      image_url: imageUrl, image_path: imagePath, cloudinary_public_id: cloudinaryPublicId,
       category: slide.category, is_color_graded: slide.isColorGraded,
       image_layout: slide.isLandscape ? 'landscape' : 'portrait',
       title: slide.title.trim(),
       description: slide.description.trim()
     }, { onConflict: 'user_id,slot' });
+    if (error) {
+      if (newBackupPath) await removeSubmissionBackup(newBackupPath).catch(() => {});
+      throw error;
+    }
+    if (newBackupPath && slide.imagePath && slide.imagePath !== newBackupPath) {
+      await removeSubmissionBackup(slide.imagePath).catch(() => {});
+    }
     slides[idx].imageUrl  = imageUrl;
-    slides[idx].imagePath = null;
+    slides[idx].imagePath = imagePath;
     slides[idx].cloudinaryPublicId = cloudinaryPublicId;
     if (slides[idx].file && slides[idx].localUrl) URL.revokeObjectURL(slides[idx].localUrl);
     slides[idx].localUrl = null;
     slides[idx].file      = null;
     slides[idx].saved     = true;
-  } catch {}
+  } catch {
+    if (newBackupPath) await removeSubmissionBackup(newBackupPath).catch(() => {});
+  }
 }
 
 /* ==========================================================================
@@ -1406,15 +1458,22 @@ let showcaseDrag = null;
 let galleryAutoplayTimer = null;
 let galleryAutoplayResume = null;
 let galleryGestureSwiped = false;
+let showcaseWheelLocked = false;
 let postSourcePhotos = [];
 let postPhotos = [];
 let postIndex = 0;
 let postCategoryFilter = 'All';
 let postGesture = null;
 let postLikeUpdateInFlight = false;
+let postBrowseAllPublicPhotos = false;
+let postPublicPhotoPosition = null;
+let postPublicPhotoPositionPromise = null;
+let postPublicPhotoLoadInFlight = false;
+const postPublicPhotoCache = new Map();
 let postOrigin = 'home';
 let postOriginScroll = 0;
 const PHOTO_CATEGORIES = ['Nature', 'Astrophotography', 'Portraits', 'Urban style', 'Miniature', 'Structure', 'Clouds', 'Urban Theme', 'Structures', 'Miniatures', 'Urban'];
+const PUBLIC_PHOTO_FIELDS = 'id,image_url,category,is_color_graded,image_layout,title,description,created_at';
 
 function normalisePhoto(photo) {
   return { ...photo, image_layout: photo.image_layout || (photo.is_landscape ? 'landscape' : 'portrait') };
@@ -1481,7 +1540,7 @@ function renderCoverflow() {
       card.append(img, title);
       card.addEventListener('click', () => {
         if (galleryGestureSwiped) { galleryGestureSwiped = false; return; }
-        openPostBrowser(dailyPhotos, index);
+        openPostBrowser(dailyPhotos, index, { browseAllPublicPhotos: true });
       });
       coverflowStage.appendChild(card);
     });
@@ -1496,6 +1555,7 @@ function renderCoverflow() {
     card.classList.toggle('is-active', offset === 0);
     card.style.transform = cardTransform(offset);
     card.style.opacity = visible ? String(Math.max(.62, .98 - Math.abs(offset) * .09)) : '0';
+    card.style.filter = offset === 0 ? 'none' : `blur(${Math.min(1.8, Math.abs(offset) * .55)}px) brightness(${Math.max(.68, 1 - Math.abs(offset) * .1)})`;
     card.style.zIndex = String(100 - Math.abs(offset));
     card.style.pointerEvents = visible ? 'auto' : 'none';
     card.style.visibility = visible ? 'visible' : 'hidden';
@@ -1534,7 +1594,7 @@ async function initMainPhotoGallery() {
 }
 
 function createHeartMarkup(id, count, disabled = true) {
-  return `<div class="contest-heart ${disabled ? 'is-static' : ''}" title="Likes"><input class="contest-heart-checkbox" id="${id}" type="checkbox" ${disabled ? 'disabled' : ''} aria-label="Like"><div class="contest-heart-svg"><svg viewBox="0 0 24 24" class="contest-heart-outline" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg><svg viewBox="0 0 24 24" class="contest-heart-filled" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg><svg class="contest-heart-celebrate" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 10l10 10M10 50h10M20 80l10-10M90 10L80 20M90 50H80M80 80L70 70"></path></svg></div></div><span class="like-count">${count}</span>`;
+  return `<div class="heart-container contest-heart ${disabled ? 'is-static' : ''}" title="Like"><input class="checkbox contest-heart-checkbox" id="${id}" type="checkbox" ${disabled ? 'disabled' : ''} aria-label="Like"><div class="svg-container contest-heart-svg"><svg viewBox="0 0 24 24" class="svg-outline contest-heart-outline" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg><svg viewBox="0 0 24 24" class="svg-filled contest-heart-filled" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg><svg class="svg-celebrate contest-heart-celebrate" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 10l10 10M10 50h10M20 80l10-10M90 10L80 20M90 50H80M80 80L70 70"></path></svg></div></div><span class="like-count">${count}</span>`;
 }
 
 async function fetchLikeCounts(ids) {
@@ -1600,16 +1660,85 @@ function renderPostFilters() {
     const button = document.createElement('button');
     button.type = 'button'; button.textContent = category;
     button.className = category === postCategoryFilter ? 'selected' : '';
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       postCategoryFilter = category;
-      postPhotos = category === 'All' ? [...postSourcePhotos] : postSourcePhotos.filter(p => p.category === category);
-      postIndex = 0;
       postFilterPopover.classList.add('hidden'); postMenu?.setAttribute('aria-expanded', 'false');
       if (postMenu) postMenu.title = category === 'All' ? 'Filter by category' : `Filter: ${category}`;
-      renderPost();
+      if (postBrowseAllPublicPhotos) {
+        postPublicPhotoPosition = 0;
+        postPublicPhotoCache.clear();
+        await setPublicBrowserPhoto(0);
+      } else {
+        postPhotos = category === 'All' ? [...postSourcePhotos] : postSourcePhotos.filter(p => p.category === category);
+        postIndex = 0;
+        renderPost();
+      }
+      renderPostFilters();
     });
     postFilterPopover.appendChild(button);
   });
+}
+
+function publicPhotoQuery() {
+  let query = supabase
+    .from('submissions')
+    .select(PUBLIC_PHOTO_FIELDS)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false });
+  if (postCategoryFilter !== 'All') query = query.eq('category', postCategoryFilter);
+  return query;
+}
+
+async function getPublicPhotoAt(position) {
+  const cacheKey = `${postCategoryFilter}:${position}`;
+  if (postPublicPhotoCache.has(cacheKey)) return postPublicPhotoCache.get(cacheKey);
+  const { data, error } = await publicPhotoQuery().range(position, position).maybeSingle();
+  if (error) throw error;
+  const photo = data ? normalisePhoto(data) : null;
+  postPublicPhotoCache.set(cacheKey, photo);
+  return photo;
+}
+
+function preparePublicPhotoPosition(photo) {
+  postPublicPhotoPosition = null;
+  if (!photo?.created_at || !photo?.id) return;
+  const isSameOrNewer = `created_at.gt.${photo.created_at},and(created_at.eq.${photo.created_at},id.gt.${photo.id})`;
+  postPublicPhotoPositionPromise = supabase
+    .from('submissions')
+    .select('id', { count: 'exact', head: true })
+    .or(isSameOrNewer)
+    .then(({ count, error }) => {
+      if (error) throw error;
+      if (postBrowseAllPublicPhotos && postPhotos[postIndex]?.id === photo.id && postCategoryFilter === 'All') {
+        postPublicPhotoPosition = count || 0;
+        postPublicPhotoCache.set(`All:${postPublicPhotoPosition}`, photo);
+      }
+    })
+    .catch(() => { postPublicPhotoPosition = null; });
+}
+
+async function setPublicBrowserPhoto(position, direction = 0) {
+  if (postPublicPhotoLoadInFlight) return false;
+  postPublicPhotoLoadInFlight = true;
+  postMedia?.classList.add('is-photo-loading');
+  try {
+    const photo = await getPublicPhotoAt(position);
+    if (!photo) {
+      showToast(direction > 0 ? 'You have reached the last photo.' : 'You are viewing the newest photo.');
+      return false;
+    }
+    postPublicPhotoPosition = position;
+    postPhotos = [photo];
+    postIndex = 0;
+    renderPost(direction);
+    return true;
+  } catch (error) {
+    showToast(`Could not load the next photo: ${error.message || 'database request failed.'}`, true);
+    return false;
+  } finally {
+    postPublicPhotoLoadInFlight = false;
+    postMedia?.classList.remove('is-photo-loading');
+  }
 }
 
 function playPostTransition(direction = 0) {
@@ -1687,10 +1816,15 @@ function fitPostImage() {
   }
 }
 
-function openPostBrowser(photos, index = 0) {
+function openPostBrowser(photos, index = 0, { browseAllPublicPhotos = false } = {}) {
   postSourcePhotos = (photos || []).map(normalisePhoto);
   postCategoryFilter = 'All'; postPhotos = [...postSourcePhotos]; postIndex = Math.max(0, index);
   if (!postPhotos.length) return;
+  postBrowseAllPublicPhotos = browseAllPublicPhotos;
+  postPublicPhotoCache.clear();
+  postPublicPhotoPositionPromise = null;
+  postPublicPhotoPosition = null;
+  if (postBrowseAllPublicPhotos) preparePublicPhotoPosition(postPhotos[postIndex]);
   if (postMenu) postMenu.title = 'Filter by category';
   postOrigin = !adminView.classList.contains('hidden') ? 'admin' : !dashboardView.classList.contains('hidden') ? 'dashboard' : 'home';
   postOriginScroll = window.scrollY;
@@ -1710,7 +1844,21 @@ function closePostBrowser() {
     showView(postOrigin);
   }
 }
-function movePost(direction) { if (postPhotos.length) { postIndex = (postIndex + direction + postPhotos.length) % postPhotos.length; renderPost(direction); } }
+async function movePost(direction) {
+  if (postBrowseAllPublicPhotos) {
+    if (postPublicPhotoPosition === null && postPublicPhotoPositionPromise) await postPublicPhotoPositionPromise;
+    if (postPublicPhotoPosition === null) {
+      showToast('Preparing the photo browser. Please swipe again.');
+      return;
+    }
+    await setPublicBrowserPhoto(postPublicPhotoPosition + direction, direction);
+    return;
+  }
+  if (postPhotos.length) {
+    postIndex = (postIndex + direction + postPhotos.length) % postPhotos.length;
+    renderPost(direction);
+  }
+}
 
 coverflowStage?.addEventListener('pointerdown', event => { showcaseDrag = { x: event.clientX, y: event.clientY }; });
 coverflowStage?.addEventListener('pointerup', event => {
@@ -1722,6 +1870,15 @@ coverflowStage?.addEventListener('pointerup', event => {
   }
 });
 coverflowStage?.addEventListener('pointercancel', () => { showcaseDrag = null; });
+coverflowStage?.addEventListener('wheel', event => {
+  const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+  if (Math.abs(delta) < 12 || showcaseWheelLocked) return;
+  event.preventDefault();
+  showcaseWheelLocked = true;
+  setShowcaseIndex(showcaseIndex + (delta > 0 ? 1 : -1));
+  pauseGalleryAutoplay();
+  setTimeout(() => { showcaseWheelLocked = false; }, 360);
+}, { passive: false });
 coverflowPrev?.addEventListener('click', () => { setShowcaseIndex(showcaseIndex - 1); pauseGalleryAutoplay(); });
 coverflowNext?.addEventListener('click', () => { setShowcaseIndex(showcaseIndex + 1); pauseGalleryAutoplay(); });
 coverflowStage?.addEventListener('pointerdown', pauseGalleryAutoplay);
@@ -1749,16 +1906,13 @@ async function updatePostLike(event) {
   }
   postLikeUpdateInFlight = true;
   controls.forEach(control => { control.checked = checked; });
-  const query = checked
-    ? supabase.from('submission_likes').upsert(
-      { submission_id: photo.id, user_id: currentUser.id },
-      { onConflict: 'submission_id,user_id', ignoreDuplicates: true }
-    )
-    : supabase.from('submission_likes').delete().eq('submission_id', photo.id).eq('user_id', currentUser.id);
-  const { error } = await query;
+  const { error } = await supabase.rpc('set_submission_like', {
+    p_submission_id: photo.id,
+    p_liked: checked
+  });
   if (error) {
     controls.forEach(control => { control.checked = !checked; });
-    showToast('Could not update like.', true);
+    showToast(`Could not update like: ${error.message || 'database request failed.'}`, true);
   }
   postLikeUpdateInFlight = false;
 }
