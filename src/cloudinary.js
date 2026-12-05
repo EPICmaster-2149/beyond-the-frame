@@ -11,7 +11,7 @@ export function getCloudinaryUrl(url, variant = 'full') {
     ? 'w_700,c_limit,f_auto,q_auto:best'
     : variant === 'inspect'
       ? 'f_auto,q_100'
-      : 'f_auto,q_auto:best';
+      : 'w_1600,c_limit,f_auto,q_auto:best';
   const tail = match[2].replace(/^(?:(?:w_\d+|h_\d+|c_[^,/]+|f_[^,/]+|q_[^,/]+|e_[^,/]+),?)+\//, '');
   return `${match[1]}${transforms}/${tail}`;
 }
@@ -30,8 +30,8 @@ function canvasBlob(canvas, type, quality) {
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image compression failed.')), type, quality));
 }
 
-async function prepareUploadFile(file) {
-  if (file.size <= MAX_UPLOAD_BYTES) return file;
+export async function prepareUploadFile(file, maxBytes = MAX_UPLOAD_BYTES) {
+  if (file.size <= maxBytes) return file;
   const image = globalThis.createImageBitmap ? await createImageBitmap(file) : await fileToImage(file);
   let width = image.width;
   let height = image.height;
@@ -44,7 +44,7 @@ async function prepareUploadFile(file) {
     if (!context) throw new Error('Your browser could not prepare this image.');
     context.drawImage(image, 0, 0, width, height);
     const blob = await canvasBlob(canvas, type, 0.92);
-    if (blob.size <= MAX_UPLOAD_BYTES) {
+    if (blob.size <= maxBytes) {
       if ('close' in image) image.close();
       return new File([blob], file.name.replace(/\.[^.]+$/, '') + (type === 'image/webp' ? '.webp' : '.jpg'), { type, lastModified: Date.now() });
     }
@@ -80,11 +80,16 @@ export function applyProgressiveImage(img, wrapper, url, { variant = 'full', eag
   img.loading = eager ? 'eager' : 'lazy';
   if (eager) img.fetchPriority = 'high';
   const fullSrc = getCloudinaryUrl(url, variant);
-  wrapper?.classList.add('is-img-loading');
   const done = () => wrapper?.classList.remove('is-img-loading');
+  if (img.src === fullSrc && img.complete && img.naturalWidth > 0) {
+    done();
+    return;
+  }
+  wrapper?.classList.add('is-img-loading');
   img.addEventListener('load', done, { once: true });
   img.addEventListener('error', done, { once: true });
   // Request the final standardized variant directly; a separate blur-up request
   // adds another network round trip and another Cloudinary transformation.
   img.src = fullSrc;
+  if (img.complete && img.naturalWidth > 0) done();
 }

@@ -4,6 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Beyond The Frame - Photography Contest</title>
+    <meta
+      name="description"
+      content="This is a photography contest, we designed it so that you can submit your best photos and through selective voting we will find the best photographer among us :)"
+    />
+    <meta name="theme-color" content="#000814" />
+
+    <!-- Browser Tab & Google Search Favicons (multiples of 48px square for Google Search) -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph / Link Preview Metadata -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Beyond The Frame" />
+    <meta property="og:title" content="Beyond The Frame - Photography Contest" />
+    <meta
+      property="og:description"
+      content="This is a photography contest, we designed it so that you can submit your best photos and through selective voting we will find the best photographer among us :)"
+    />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Beyond The Frame - Photography Contest" />
+    <meta
+      name="twitter:description"
+      content="This is a photography contest, we designed it so that you can submit your best photos and through selective voting we will find the best photographer among us :)"
+    />
+    <meta name="twitter:image" content="/og-image.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -165,11 +197,13 @@
 
           <div class="rules-overlay-body">
             <div class="rules-inner">
-              <section class="main-photo-gallery overlay-section" aria-label="Daily photo selection">
+              <!-- Main Browsing Window (3D Coverflow Spinner + Category Filter) -->
+              <section class="main-photo-gallery overlay-section" id="main-photo-gallery" aria-label="Daily photo selection">
                 <div class="rules-heading-wrap gallery-heading">
                   <span class="rules-watermark" aria-hidden="true">SUBMISSIONS</span>
                   <h2 class="rules-main-title">Submissions</h2>
                 </div>
+                <div class="coverflow-filters" id="coverflow-filters" role="tablist" aria-label="Filter showcase by category"></div>
                 <div class="coverflow-wrap">
                   <button class="gallery-arrow gallery-arrow-prev" id="coverflow-prev" type="button" aria-label="Previous photo">&#8592;</button>
                   <div class="coverflow-stage" id="coverflow-stage" tabindex="0" aria-label="Photo carousel. Use left and right arrow keys to browse."></div>
@@ -183,16 +217,21 @@
                   <span class="rules-watermark" aria-hidden="true">ABOUT</span>
                   <h2 class="rules-main-title">What is this?</h2>
                 </div>
-                <p class="about-copy">
-                  This is a photography contest, where you can submit your pictures and compete with others. There will be a 1 month window to upload your best photos, and after all the submissions we will conduct a voting session
-                </p>
+                <div class="about-copy-group">
+                  <p class="about-copy">
+                    This is a photography contest, we designed it so that you can submit your best photos and through selective voting we will find the best photographer among us :)
+                  </p>
+                  <p class="about-copy">
+                    The submission window is till <strong>January 2nd</strong> so submit the photos before
+                  </p>
+                </div>
 
                 <!-- DOOMSDAY-STYLE SUBMISSION WINDOW CLOCK (Text-only DD : HH : MM : SS) -->
                 <div class="doomsday-clock-wrap" id="submission-clock">
                   <p class="doomsday-heading">Submission window</p>
                   <div class="doomsday-row" aria-label="Submission countdown">
                     <div class="doomsday-unit">
-                      <span class="doomsday-val" id="clock-days">30</span>
+                      <span class="doomsday-val" id="clock-days">00</span>
                       <span class="doomsday-label">DAYS</span>
                     </div>
                     <span class="doomsday-colon" aria-hidden="true">:</span>
@@ -211,6 +250,20 @@
                       <span class="doomsday-label">SECONDS</span>
                     </div>
                   </div>
+                </div>
+
+                <div class="about-note">
+                  <p>The result and voting may take a while after the submission, cause its our first time too</p>
+                  <p>
+                    For any questions contact me
+                    <a
+                      href="https://www.instagram.com/epicmaster__"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="about-insta-link"
+                    >@epicmaster__</a>
+                    or any other admin
+                  </p>
                 </div>
               </section>
 
@@ -436,14 +489,17 @@
                 </div>
               </div>
 
-              <div class="settings-section">
+              <div class="settings-section settings-flags-section">
                 <label class="cg-label">
                   <input type="checkbox" id="cg-check" class="cg-checkbox" />
                   <span class="cg-text">Colour graded</span>
                 </label>
-                <div class="photo-layout-options" role="radiogroup" aria-label="Photo layout">
-                  <label class="cg-label"><input type="radio" name="photo-layout" value="portrait" class="cg-checkbox" required /><span class="cg-text">Portrait</span></label>
-                  <label class="cg-label"><input type="radio" name="photo-layout" value="landscape" class="cg-checkbox" required /><span class="cg-text">Landscape</span></label>
+                <div class="photo-layout-group">
+                  <span class="settings-label photo-layout-heading">Orientation <span class="required-mark">*</span></span>
+                  <div class="photo-layout-options" role="radiogroup" aria-label="Photo layout">
+                    <label class="cg-label layout-radio-label"><input type="radio" name="photo-layout" value="portrait" class="cg-checkbox layout-radio" required /><span class="cg-text">Portrait</span></label>
+                    <label class="cg-label layout-radio-label"><input type="radio" name="photo-layout" value="landscape" class="cg-checkbox layout-radio" required /><span class="cg-text">Landscape (90&deg; rotate)</span></label>
+                  </div>
                 </div>
               </div>
 
@@ -663,17 +719,26 @@
             </label>
             <label class="admin-tab-label">
               <input type="radio" name="admin-tab" id="admin-radio-notifications" value="notifications" class="admin-radio-hidden" />
-              <span class="admin-tab-text">Notifications</span>
+              <span class="admin-tab-text">Notifications <span class="admin-tab-badge hidden" id="admin-notif-badge">0</span></span>
+            </label>
+            <label class="admin-tab-label">
+              <input type="radio" name="admin-tab" id="admin-radio-storage" value="storage" class="admin-radio-hidden" />
+              <span class="admin-tab-text">Storage</span>
             </label>
           </div>
         </div>
 
+        <!-- NOTIFICATIONS TAB CONTENT -->
         <div class="admin-tab-content hidden" id="admin-tab-notifications">
-          <div class="admin-reset-requests" id="admin-reset-requests"></div>
+          <div class="admin-notifications-wrap">
+            <div class="admin-system-alerts" id="admin-system-alerts"></div>
+            <div class="admin-reset-requests" id="admin-reset-requests"></div>
+          </div>
         </div>
 
         <!-- PARTICIPANTS TAB CONTENT -->
         <div class="admin-tab-content" id="admin-tab-participants">
+          <div class="admin-users-summary hidden" id="admin-users-summary"></div>
           <div class="admin-submissions-grid" id="admin-submissions-grid">
             <div class="uiv-loader-wrap" id="admin-loading" aria-live="polite">
               <div class="uiv-loader">
@@ -681,6 +746,13 @@
                 <span class="uiv-loader-bar"></span>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- STORAGE TAB CONTENT -->
+        <div class="admin-tab-content hidden" id="admin-tab-storage">
+          <div class="admin-storage-wrap" id="admin-storage-report">
+            <p class="admin-loading">Select Storage to load usage report...</p>
           </div>
         </div>
 
@@ -858,21 +930,6 @@
     </div>
 
     <!-- Post viewer -->
-    <div class="modal-backdrop lightbox-backdrop hidden" id="judging-lightbox" role="dialog" aria-modal="true" aria-label="Contest photo full view">
-      <div class="lightbox-card">
-        <div class="lightbox-topbar">
-          <div class="lightbox-meta-head">
-            <span class="lightbox-badge lightbox-badge-edited hidden" id="lightbox-edited">Edited</span>
-          </div>
-          <div class="lightbox-controls">
-            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-          </div>
-        </div>
-        <div class="lightbox-stage" id="lightbox-stage"><img class="lightbox-img" id="lightbox-img" alt="Contest photo" decoding="async" /></div>
-        <div class="lightbox-caption" id="lightbox-caption"><h3 class="lightbox-title" id="lightbox-title"></h3><p class="lightbox-category-line" id="lightbox-category"></p><p class="lightbox-desc hidden" id="lightbox-desc"></p></div>
-      </div>
-    </div>
-
     <div class="post-browser hidden" id="post-browser" role="region" aria-label="Photo browser">
       <div class="post-browser-shell">
         <div class="post-browser-topbar">
@@ -883,37 +940,61 @@
           </div>
         </div>
         <div class="post-media" id="post-media">
+          <button class="post-arrow post-arrow-prev" id="post-prev" type="button" aria-label="Previous photo">&#8592;</button>
           <div class="post-image-frame" id="post-image-frame">
-            <button class="post-arrow post-arrow-prev" id="post-prev" type="button" aria-label="Previous photo">&#8592;</button>
             <img id="post-image" alt="Contest photograph" decoding="async" />
-            <button class="post-arrow post-arrow-next" id="post-next" type="button" aria-label="Next photo">&#8594;</button>
           </div>
+          <button class="post-arrow post-arrow-next" id="post-next" type="button" aria-label="Next photo">&#8594;</button>
         </div>
         <div class="post-description-drawer" id="post-description-drawer">
-          <div class="post-drawer-grab" aria-hidden="true"></div>
+          <button type="button" class="post-drawer-grab" id="post-drawer-grab" aria-label="Toggle photo details"></button>
           <div class="post-details-content">
             <h2 id="post-title"></h2>
             <div class="post-tags" id="post-category" aria-label="Photo tags"></div>
             <p id="post-description"></p>
           </div>
           <div class="post-like-row post-like-row-desktop">
+            <!-- From Uiverse.io by catraco - https://uiverse.io/catraco/plastic-moth-91 (MIT) -->
             <div class="heart-container contest-heart" title="Like">
-              <input type="checkbox" class="checkbox contest-heart-checkbox" id="post-like" aria-label="Like this photo">
+              <input type="checkbox" class="checkbox contest-heart-checkbox" id="post-like" aria-label="Like this photo" />
               <div class="svg-container contest-heart-svg">
-                <svg viewBox="0 0 24 24" class="svg-outline contest-heart-outline" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Zm-3.585,18.4a2.973,2.973,0,0,1-3.83,0C4.947,16.006,2,11.87,2,8.967a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,8.967a1,1,0,0,0,2,0,4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,8.967C22,11.87,19.053,16.006,13.915,20.313Z"></path></svg>
-                <svg viewBox="0 0 24 24" class="svg-filled contest-heart-filled" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg>
-                <svg class="svg-celebrate contest-heart-celebrate" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 10l10 10M10 50h10M20 80l10-10M90 10L80 20M90 50H80M80 80L70 70"></path></svg>
+                <svg viewBox="0 0 24 24" class="svg-outline contest-heart-outline" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Zm-3.585,18.4a2.973,2.973,0,0,1-3.83,0C4.947,16.006,2,11.87,2,8.967a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,8.967a1,1,0,0,0,2,0,4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,8.967C22,11.87,19.053,16.006,13.915,20.313Z"></path>
+                </svg>
+                <svg viewBox="0 0 24 24" class="svg-filled contest-heart-filled" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path>
+                </svg>
+                <svg class="svg-celebrate contest-heart-celebrate" width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <polygon points="10,10 20,20"></polygon>
+                  <polygon points="10,50 20,50"></polygon>
+                  <polygon points="20,80 30,70"></polygon>
+                  <polygon points="90,10 80,20"></polygon>
+                  <polygon points="90,50 80,50"></polygon>
+                  <polygon points="80,80 70,70"></polygon>
+                </svg>
               </div>
             </div>
           </div>
         </div>
         <div class="post-like-row post-like-row-mobile">
+          <!-- From Uiverse.io by catraco - https://uiverse.io/catraco/plastic-moth-91 (MIT) -->
           <div class="heart-container contest-heart" title="Like">
-            <input type="checkbox" class="checkbox contest-heart-checkbox" id="post-like-mobile" aria-label="Like this photo">
+            <input type="checkbox" class="checkbox contest-heart-checkbox" id="post-like-mobile" aria-label="Like this photo" />
             <div class="svg-container contest-heart-svg">
-              <svg viewBox="0 0 24 24" class="svg-outline contest-heart-outline" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Zm-3.585,18.4a2.973,2.973,0,0,1-3.83,0C4.947,16.006,2,11.87,2,8.967a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,8.967a1,1,0,0,0,2,0,4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,8.967C22,11.87,19.053,16.006,13.915,20.313Z"></path></svg>
-              <svg viewBox="0 0 24 24" class="svg-filled contest-heart-filled" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg>
-              <svg class="svg-celebrate contest-heart-celebrate" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 10l10 10M10 50h10M20 80l10-10M90 10L80 20M90 50H80M80 80L70 70"></path></svg>
+              <svg viewBox="0 0 24 24" class="svg-outline contest-heart-outline" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Zm-3.585,18.4a2.973,2.973,0,0,1-3.83,0C4.947,16.006,2,11.87,2,8.967a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,8.967a1,1,0,0,0,2,0,4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,8.967C22,11.87,19.053,16.006,13.915,20.313Z"></path>
+              </svg>
+              <svg viewBox="0 0 24 24" class="svg-filled contest-heart-filled" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path>
+              </svg>
+              <svg class="svg-celebrate contest-heart-celebrate" width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <polygon points="10,10 20,20"></polygon>
+                <polygon points="10,50 20,50"></polygon>
+                <polygon points="20,80 30,70"></polygon>
+                <polygon points="90,10 80,20"></polygon>
+                <polygon points="90,50 80,50"></polygon>
+                <polygon points="80,80 70,70"></polygon>
+              </svg>
             </div>
           </div>
         </div>

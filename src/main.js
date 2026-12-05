@@ -1,6 +1,6 @@
-﻿import { supabase } from './supabase.js';
-import { ADMIN_SUPPORT_EMAIL, CONTEST_INSTAGRAM_URL } from './config.js';
-import { uploadToCloudinary, getCloudinaryUrl, applyProgressiveImage } from './cloudinary.js';
+import { supabase } from './supabase.js';
+import { ADMIN_SUPPORT_EMAIL, CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET, CONTEST_INSTAGRAM_URL } from './config.js';
+import { uploadToCloudinary, prepareUploadFile, applyProgressiveImage } from './cloudinary.js';
 
 /* ==========================================================================
    APP STATE
@@ -101,20 +101,20 @@ const instagramFab     = document.getElementById('instagram-fab');
 // Admin DOM
 const btnAdminLogout       = document.getElementById('btn-admin-logout');
 const adminResetRequests   = document.getElementById('admin-reset-requests');
+const adminSystemAlerts    = document.getElementById('admin-system-alerts');
+const adminUsersSummary    = document.getElementById('admin-users-summary');
 const adminSubmissionsGrid = document.getElementById('admin-submissions-grid');
-const judgingLightbox = document.getElementById('judging-lightbox');
-const lightboxImg = document.getElementById('lightbox-img');
-const lightboxStage = document.getElementById('lightbox-stage');
-const lightboxEdited = document.getElementById('lightbox-edited');
-const lightboxTitle = document.getElementById('lightbox-title');
-const lightboxDesc = document.getElementById('lightbox-desc');
+const adminStorageReport   = document.getElementById('admin-storage-report');
+const adminNotifBadge      = document.getElementById('admin-notif-badge');
 const adminRadioParticipants = document.getElementById('admin-radio-participants');
 const adminRadioAbuse        = document.getElementById('admin-radio-abuse');
 const adminRadioNotifications = document.getElementById('admin-radio-notifications');
+const adminRadioStorage      = document.getElementById('admin-radio-storage');
 const adminTabIndicator      = document.getElementById('admin-tab-indicator');
 const adminTabParticipants   = document.getElementById('admin-tab-participants');
 const adminTabAbuse          = document.getElementById('admin-tab-abuse');
 const adminTabNotifications  = document.getElementById('admin-tab-notifications');
+const adminTabStorage        = document.getElementById('admin-tab-storage');
 const banIpInput             = document.getElementById('ban-ip-input');
 const btnBanIp               = document.getElementById('btn-ban-ip');
 const unbanIpInput           = document.getElementById('unban-ip-input');
@@ -151,6 +151,7 @@ adminProfileEditForm?.addEventListener('submit', async (event) => {
     if (error || data?.error) throw new Error(data?.error || error.message || 'Could not update account.');
     adminProfileEditStatus.textContent = `Updated ${data.username}.`;
     adminProfileEditForm.reset();
+    loadAdminData();
   } catch (error) {
     adminProfileEditStatus.textContent = error.message || 'Could not update account.';
   } finally {
@@ -187,6 +188,7 @@ const sizeErrorMsg  = document.getElementById('size-error-msg');
 const btnSizeErrorOk = document.getElementById('btn-size-error-ok');
 
 // Daily anonymous showcase and public post browser
+const coverflowFilters = document.getElementById('coverflow-filters');
 const coverflowStage = document.getElementById('coverflow-stage');
 const coverflowPrev = document.getElementById('coverflow-prev');
 const coverflowNext = document.getElementById('coverflow-next');
@@ -201,6 +203,7 @@ const postDescription = document.getElementById('post-description');
 const postLike = document.getElementById('post-like');
 const postLikeMobile = document.getElementById('post-like-mobile');
 const postDrawer = document.getElementById('post-description-drawer');
+const postDrawerGrab = document.getElementById('post-drawer-grab');
 const postFilterPopover = document.getElementById('post-filter-popover');
 const postMenu = document.getElementById('post-menu');
 const dashLikedSubmissions = document.getElementById('dash-liked-submissions');
@@ -307,20 +310,12 @@ function initHeroScrollObserver() {
 /* ==========================================================================
    DOOMSDAY SUBMISSION WINDOW CLOCK (DAYS : HOURS : MINUTES : SECONDS)
    ========================================================================== */
-const SUBMISSION_WINDOW_KEY = 'photo_contest_submission_window_v1';
+const SUBMISSION_DEADLINE_MS = Date.parse('2027-01-02T00:00:00+05:30');
 
 function initSubmissionClock() {
   if (!clockDays || !clockHours || !clockMinutes || !clockSeconds) return;
 
-  const now = Date.now();
-  const saved = localStorage.getItem(SUBMISSION_WINDOW_KEY);
-  let targetTime = saved ? Number(saved) : 0;
-
-  if (!targetTime || targetTime <= now) {
-    // 1 month (30 days) from now for testing
-    targetTime = now + 30 * 24 * 60 * 60 * 1000;
-    localStorage.setItem(SUBMISSION_WINDOW_KEY, String(targetTime));
-  }
+  const targetTime = SUBMISSION_DEADLINE_MS;
 
   function animateUnit(el, valueStr) {
     if (el.textContent === valueStr) return;
@@ -376,13 +371,207 @@ function initContributorsSection() {
 }
 
 /* ==========================================================================
-   NAV PILL INDICATOR & VIEW SWITCHING
+   NAV PILL INDICATOR & CENTRAL HISTORY / VIEW STATE MANAGER
    ========================================================================== */
+if ('scrollRestoration' in window.history) {
+  window.history.scrollRestoration = 'manual';
+}
+
 let lastActiveTab = 'home';
+let activeView = 'home';
+let activeHomeSection = 'home';
+let activeAdminTab = 'participants';
+let activeAuthModal = null; // 'login' | 'register' | 'forgot' | null
+let isRestoringHistory = false;
+let programmaticScrollUntil = 0;
+let browseHistoryDepth = 0;
+let authHistoryDepth = 0;
+let pendingProtectedRoute = null;
+let authSessionResolved = false;
+
+const ADMIN_TAB_ALIASES = {
+  participants: 'participants',
+  review: 'participants',
+  abuse: 'abuse',
+  users: 'abuse',
+  notifications: 'notifications',
+  storage: 'storage'
+};
+
+function hasRecoveryHash(hash = window.location.hash) {
+  return hash.includes('type=recovery') || hash.includes('type=password_reset') || hash.includes('access_token=');
+}
+
+function normaliseCategoryParam(raw) {
+  if (!raw) return 'All';
+  const clean = String(raw).trim().toLowerCase();
+  if (clean === 'all') return 'All';
+  const found = CANONICAL_CATEGORIES.find(c => c.toLowerCase() === clean);
+  return found || 'All';
+}
+
+function parseLocationToRoute() {
+  const params = new URLSearchParams(window.location.search);
+  const category = normaliseCategoryParam(params.get('category'));
+  const photoId = params.get('photo') || null;
+  const postCategory = normaliseCategoryParam(params.get('postCategory'));
+
+  if (hasRecoveryHash()) {
+    return {
+      view: 'reset',
+      adminTab: 'participants',
+      category,
+      photoId: null,
+      postCategory: 'All',
+      authModal: null
+    };
+  }
+
+  const rawHash = window.location.hash.replace(/^#/, '').trim().toLowerCase();
+  let view = 'home';
+  let adminTab = 'participants';
+  let authModalMode = null;
+
+  if (rawHash === 'gallery' || rawHash === 'submissions' || rawHash === 'main-photo-gallery') {
+    view = 'gallery';
+  } else if (rawHash === 'about') {
+    view = 'about';
+  } else if (rawHash === 'rules') {
+    view = 'rules';
+  } else if (rawHash === 'dashboard' || rawHash === 'submit') {
+    view = 'dashboard';
+  } else if (rawHash === 'admin' || rawHash.startsWith('admin/')) {
+    view = 'admin';
+    const sub = rawHash.split('/')[1] || 'participants';
+    adminTab = ADMIN_TAB_ALIASES[sub] || 'participants';
+  } else if (rawHash === 'login' || rawHash === 'register' || rawHash === 'forgot') {
+    view = 'home';
+    authModalMode = rawHash;
+  }
+
+  if (photoId) {
+    view = 'browse';
+  }
+
+  return {
+    view,
+    adminTab,
+    category,
+    photoId,
+    postCategory,
+    authModal: authModalMode
+  };
+}
+
+function buildStateSnapshot(overrides = {}) {
+  const currentPostPhoto = typeof postPhotos !== 'undefined' && Array.isArray(postPhotos)
+    ? postPhotos[postIndex]
+    : null;
+  const postFilterOpenNow = typeof postFilterPopover !== 'undefined' && postFilterPopover
+    ? !postFilterPopover.classList.contains('hidden')
+    : false;
+  const postDrawerExpandedNow = typeof postDrawer !== 'undefined' && postDrawer
+    ? postDrawer.classList.contains('is-expanded')
+    : false;
+
+  return {
+    view: overrides.view ?? activeView,
+    homeSection: overrides.homeSection ?? activeHomeSection,
+    adminTab: overrides.adminTab ?? activeAdminTab,
+    showcaseCategory: overrides.showcaseCategory ?? (typeof showcaseCategoryFilter !== 'undefined' ? showcaseCategoryFilter : 'All'),
+    showcaseIndex: overrides.showcaseIndex ?? (typeof showcaseIndex !== 'undefined' ? showcaseIndex : 0),
+    postPhotoId: overrides.postPhotoId !== undefined ? overrides.postPhotoId : (activeView === 'browse' ? (currentPostPhoto?.id || null) : null),
+    postCategory: overrides.postCategory ?? (typeof postCategoryFilter !== 'undefined' ? postCategoryFilter : 'All'),
+    postFilterOpen: overrides.postFilterOpen !== undefined ? overrides.postFilterOpen : postFilterOpenNow,
+    postDrawerExpanded: overrides.postDrawerExpanded !== undefined ? overrides.postDrawerExpanded : postDrawerExpandedNow,
+    postOrigin: overrides.postOrigin ?? (typeof postOrigin !== 'undefined' ? postOrigin : 'home'),
+    postOriginScroll: overrides.postOriginScroll !== undefined ? overrides.postOriginScroll : (typeof postOriginScroll !== 'undefined' ? postOriginScroll : 0),
+    authModal: overrides.authModal !== undefined ? overrides.authModal : activeAuthModal,
+    scrollY: overrides.scrollY !== undefined ? overrides.scrollY : Math.round(window.scrollY)
+  };
+}
+
+function buildUrlFromState(state) {
+  if (state.view === 'reset' && hasRecoveryHash()) {
+    return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  }
+
+  const params = new URLSearchParams();
+  if (state.showcaseCategory && state.showcaseCategory !== 'All') {
+    params.set('category', state.showcaseCategory);
+  }
+  if (state.view === 'browse' && state.postPhotoId) {
+    params.set('photo', String(state.postPhotoId));
+    if (state.postCategory && state.postCategory !== 'All') {
+      params.set('postCategory', state.postCategory);
+    }
+  }
+  const search = params.toString();
+  const queryPart = search ? `?${search}` : '';
+
+  let hash = '';
+  if (state.authModal) {
+    hash = `#${state.authModal}`;
+  } else if (state.view === 'admin') {
+    hash = state.adminTab && state.adminTab !== 'participants' ? `#admin/${state.adminTab}` : '#admin';
+  } else if (state.view === 'dashboard') {
+    hash = '#dashboard';
+  } else if (state.view === 'reset') {
+    hash = '#reset-password';
+  } else if (state.view === 'browse') {
+    hash = '#gallery';
+  } else if (state.view === 'gallery') {
+    hash = '#gallery';
+  } else if (state.view === 'about') {
+    hash = '#about';
+  } else if (state.view === 'rules') {
+    hash = '#rules';
+  }
+
+  return `${window.location.pathname}${queryPart}${hash}`;
+}
+
+function isSameNavigationState(a, b) {
+  if (!a || !b) return false;
+  return (
+    a.view === b.view &&
+    a.adminTab === b.adminTab &&
+    a.showcaseCategory === b.showcaseCategory &&
+    a.postPhotoId === b.postPhotoId &&
+    a.postCategory === b.postCategory &&
+    Boolean(a.postFilterOpen) === Boolean(b.postFilterOpen) &&
+    a.authModal === b.authModal
+  );
+}
+
+function commitHistory(mode = 'push', overrides = {}) {
+  if (isRestoringHistory) return;
+  const nextState = buildStateSnapshot(overrides);
+  const nextUrl = buildUrlFromState(nextState);
+  const prevState = window.history.state;
+
+  if (mode === 'push' && isSameNavigationState(prevState, nextState)) {
+    window.history.replaceState(nextState, '', nextUrl);
+    return;
+  }
+
+  if (mode === 'push') {
+    // Save latest scrollY on the entry we are leaving so Back restores exact position
+    if (prevState && typeof prevState === 'object' && !isRestoringHistory) {
+      const updatedPrev = { ...prevState, scrollY: Math.round(window.scrollY) };
+      window.history.replaceState(updatedPrev, '', buildUrlFromState(updatedPrev));
+    }
+    window.history.pushState({ ...nextState, _canPopBack: true }, '', nextUrl);
+  } else {
+    const keepPopFlag = Boolean(prevState?._canPopBack);
+    window.history.replaceState(keepPopFlag ? { ...nextState, _canPopBack: true } : nextState, '', nextUrl);
+  }
+}
 
 function syncNavPill(tabName) {
   const map = {
     home: navRadioHome,
+    gallery: navRadioHome,
     about: navRadioAbout,
     rules: navRadioRules,
     dashboard: navRadioDashboard,
@@ -418,11 +607,38 @@ function initNavIndicator() {
 function initRulesScrollSpy() {
   const aboutSection = document.getElementById('about');
   const overlayAnchor = document.getElementById('contest-overlay');
+  const gallerySection = document.getElementById('main-photo-gallery');
   const rulesSection  = document.getElementById('rules');
   if (!overlayAnchor || !('IntersectionObserver' in window)) return;
+
+  let scrollReplaceTimer = null;
+  const scheduleScrollStateSync = () => {
+    if (isRestoringHistory || Date.now() < programmaticScrollUntil || homeView.classList.contains('hidden')) return;
+    if (scrollReplaceTimer) clearTimeout(scrollReplaceTimer);
+    scrollReplaceTimer = setTimeout(() => {
+      if (isRestoringHistory || Date.now() < programmaticScrollUntil || homeView.classList.contains('hidden')) return;
+      const y = window.scrollY;
+      let nextSection = 'home';
+      if (rulesSection && y >= rulesSection.offsetTop - 220) {
+        nextSection = 'rules';
+      } else if (aboutSection && y >= aboutSection.offsetTop - 220) {
+        nextSection = 'about';
+      } else if (gallerySection && y >= gallerySection.offsetTop - 220) {
+        nextSection = 'gallery';
+      }
+      activeHomeSection = nextSection;
+      if (activeView === 'home' || activeView === 'gallery' || activeView === 'about' || activeView === 'rules') {
+        activeView = nextSection;
+      }
+      commitHistory('replace', { view: activeView, homeSection: nextSection, scrollY: Math.round(y) });
+    }, 180);
+  };
+
+  window.addEventListener('scroll', scheduleScrollStateSync, { passive: true });
+
   const observer = new IntersectionObserver(
     entries => {
-      if (homeView.classList.contains('hidden')) return;
+      if (homeView.classList.contains('hidden') || Date.now() < programmaticScrollUntil) return;
       for (const entry of entries) {
         if (entry.isIntersecting) {
           const radio = entry.target.id === 'rules' ? navRadioRules : navRadioAbout;
@@ -439,10 +655,21 @@ function initRulesScrollSpy() {
   if (rulesSection) observer.observe(rulesSection);
 }
 
-function showView(viewName) {
-  if (viewName === 'dashboard' && !currentUser) {
+function showView(viewName, options = {}) {
+  const {
+    historyMode = 'push',
+    instantScroll = false,
+    restoreScrollY = null,
+    adminTab = null
+  } = options;
+
+  if ((viewName === 'dashboard' || viewName === 'admin') && !currentUser) {
     syncNavPill(lastActiveTab);
-    openAuthModal('login');
+    if (!authSessionResolved) {
+      pendingProtectedRoute = { view: viewName, adminTab: adminTab || activeAdminTab };
+      return;
+    }
+    openAuthModal('login', { historyMode });
     return;
   }
 
@@ -453,43 +680,89 @@ function showView(viewName) {
   postBrowser?.classList.add('hidden');
   document.body.classList.remove('post-browser-open');
 
+  const scrollBehavior = instantScroll ? 'auto' : 'smooth';
+  programmaticScrollUntil = Date.now() + 750;
+
   if (viewName === 'home') {
+    activeView = 'home';
+    activeHomeSection = 'home';
     homeView.classList.remove('hidden');
     syncNavPill('home');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: typeof restoreScrollY === 'number' ? restoreScrollY : 0, behavior: scrollBehavior });
     updateHeroScrollVisibility();
+    if (historyMode !== 'skip') commitHistory(historyMode, { view: 'home', homeSection: 'home', postPhotoId: null, authModal: null });
+  } else if (viewName === 'gallery') {
+    activeView = 'gallery';
+    activeHomeSection = 'gallery';
+    homeView.classList.remove('hidden');
+    syncNavPill('home');
+    if (typeof restoreScrollY === 'number') {
+      window.scrollTo({ top: restoreScrollY, behavior: 'auto' });
+    } else {
+      setTimeout(() => document.getElementById('main-photo-gallery')?.scrollIntoView({ behavior: scrollBehavior }), 40);
+    }
+    updateHeroScrollVisibility();
+    if (historyMode !== 'skip') commitHistory(historyMode, { view: 'gallery', homeSection: 'gallery', postPhotoId: null, authModal: null });
   } else if (viewName === 'about') {
+    activeView = 'about';
+    activeHomeSection = 'about';
     homeView.classList.remove('hidden');
     syncNavPill('about');
-    setTimeout(() => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' }), 60);
+    if (typeof restoreScrollY === 'number') {
+      window.scrollTo({ top: restoreScrollY, behavior: 'auto' });
+    } else {
+      setTimeout(() => document.getElementById('about')?.scrollIntoView({ behavior: scrollBehavior }), 60);
+    }
     updateHeroScrollVisibility();
+    if (historyMode !== 'skip') commitHistory(historyMode, { view: 'about', homeSection: 'about', postPhotoId: null, authModal: null });
   } else if (viewName === 'rules') {
+    activeView = 'rules';
+    activeHomeSection = 'rules';
     homeView.classList.remove('hidden');
     syncNavPill('rules');
-    setTimeout(() => {
-      document.getElementById('rules')?.scrollIntoView({ behavior: 'smooth' });
-    }, 60);
+    if (typeof restoreScrollY === 'number') {
+      window.scrollTo({ top: restoreScrollY, behavior: 'auto' });
+    } else {
+      setTimeout(() => {
+        document.getElementById('rules')?.scrollIntoView({ behavior: scrollBehavior });
+      }, 60);
+    }
     updateHeroScrollVisibility();
+    if (historyMode !== 'skip') commitHistory(historyMode, { view: 'rules', homeSection: 'rules', postPhotoId: null, authModal: null });
   } else if (viewName === 'dashboard') {
     const uname = (currentProfile?.username || '').toLowerCase();
     if (ADMIN_USERNAMES.has(uname)) {
-      showView('admin');
+      showView('admin', { historyMode: historyMode === 'skip' ? 'skip' : 'replace', instantScroll, adminTab });
       return;
     }
+    activeView = 'dashboard';
     dashboardView.classList.remove('hidden');
     syncNavPill('dashboard');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: typeof restoreScrollY === 'number' ? restoreScrollY : 0, behavior: scrollBehavior });
     animateDashProfile();
     renderCurrentSlide();
+    if (historyMode !== 'skip') commitHistory(historyMode, { view: 'dashboard', postPhotoId: null, authModal: null });
   } else if (viewName === 'admin') {
+    const uname = (currentProfile?.username || '').toLowerCase();
+    if (currentProfile && !ADMIN_USERNAMES.has(uname)) {
+      showView('dashboard', { historyMode: historyMode === 'skip' ? 'skip' : 'replace', instantScroll });
+      return;
+    }
+    activeView = 'admin';
+    if (adminTab) activeAdminTab = ADMIN_TAB_ALIASES[adminTab] || 'participants';
     adminView.classList.remove('hidden');
     syncNavPill('dashboard');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: typeof restoreScrollY === 'number' ? restoreScrollY : 0, behavior: scrollBehavior });
+    requestAnimationFrame(() => setAdminTab(activeAdminTab, { skipHistory: true }));
     loadAdminData();
+    if (historyMode !== 'skip') commitHistory(historyMode, { view: 'admin', adminTab: activeAdminTab, postPhotoId: null, authModal: null });
   } else if (viewName === 'reset') {
+    activeView = 'reset';
     resetView.classList.remove('hidden');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior });
+    if (historyMode !== 'skip') commitHistory(historyMode, { view: 'reset', postPhotoId: null, authModal: null });
   } else if (viewName === 'browse') {
+    activeView = 'browse';
     postBrowser?.classList.remove('hidden');
     document.body.classList.add('post-browser-open');
     syncNavPill('rules');
@@ -535,41 +808,74 @@ btnAdminLogout?.addEventListener('click', async () => { await supabase.auth.sign
 /* ==========================================================================
    ADMIN TAB BAR
    ========================================================================== */
+function getActiveAdminTab() {
+  const checked = document.querySelector('input[name="admin-tab"]:checked');
+  return checked ? checked.value : 'participants';
+}
+
+function syncAdminPill(value = getActiveAdminTab()) {
+  const track = document.getElementById('admin-tab-bar')?.querySelector('.admin-tab-pill-track');
+  const labels = document.querySelectorAll('.admin-tab-label');
+  const trackRect = track?.getBoundingClientRect();
+  labels.forEach(lbl => {
+    const radio = lbl.querySelector('input[type="radio"]');
+    if (radio && radio.value === value && adminTabIndicator && trackRect && trackRect.width > 0) {
+      const rect = lbl.getBoundingClientRect();
+      adminTabIndicator.style.width = `${rect.width}px`;
+      adminTabIndicator.style.left = `${rect.left - trackRect.left + track.scrollLeft}px`;
+    }
+  });
+  adminTabParticipants?.classList.toggle('hidden', value !== 'participants');
+  adminTabAbuse?.classList.toggle('hidden', value !== 'abuse');
+  adminTabNotifications?.classList.toggle('hidden', value !== 'notifications');
+  adminTabStorage?.classList.toggle('hidden', value !== 'storage');
+}
+
+function setAdminTab(value = 'participants', { skipHistory = false } = {}) {
+  const resolved = ADMIN_TAB_ALIASES[value] || 'participants';
+  activeAdminTab = resolved;
+  const radioMap = {
+    participants: adminRadioParticipants,
+    abuse: adminRadioAbuse,
+    notifications: adminRadioNotifications,
+    storage: adminRadioStorage
+  };
+  if (radioMap[resolved]) radioMap[resolved].checked = true;
+  syncAdminPill(resolved);
+
+  if (resolved === 'abuse') {
+    loadBannedList();
+  } else if (resolved === 'notifications') {
+    loadAdminResetRequests();
+    renderAdminSystemAlerts();
+  } else if (resolved === 'storage') {
+    loadAdminStorageReport();
+  }
+
+  if (!skipHistory && activeView === 'admin') {
+    commitHistory('push', { view: 'admin', adminTab: resolved });
+  }
+}
+
 function initAdminTabs() {
   if (!adminRadioParticipants || !adminRadioAbuse) return;
 
-  function syncAdminPill(value) {
-    const labels = document.querySelectorAll('.admin-tab-label');
-    labels.forEach((lbl, i) => {
-      const radio = lbl.querySelector('input[type="radio"]');
-      if (radio && radio.value === value) {
-        const rect = lbl.getBoundingClientRect();
-        const trackRect = document.getElementById('admin-tab-bar')?.querySelector('.admin-tab-pill-track')?.getBoundingClientRect();
-        if (adminTabIndicator && trackRect) {
-          adminTabIndicator.style.width  = rect.width + 'px';
-          adminTabIndicator.style.left   = (rect.left - trackRect.left) + 'px';
-        }
-      }
-    });
-    adminTabParticipants.classList.toggle('hidden', value !== 'participants');
-    adminTabAbuse.classList.toggle('hidden', value !== 'abuse');
-    adminTabNotifications?.classList.toggle('hidden', value !== 'notifications');
-  }
-
   adminRadioParticipants.addEventListener('change', () => {
-    if (adminRadioParticipants.checked) syncAdminPill('participants');
+    if (adminRadioParticipants.checked) setAdminTab('participants');
   });
   adminRadioAbuse.addEventListener('change', () => {
-    if (adminRadioAbuse.checked) {
-      syncAdminPill('abuse');
-      loadBannedList();
-    }
+    if (adminRadioAbuse.checked) setAdminTab('abuse');
   });
   adminRadioNotifications?.addEventListener('change', () => {
-    if (adminRadioNotifications.checked) syncAdminPill('notifications');
+    if (adminRadioNotifications.checked) setAdminTab('notifications');
+  });
+  adminRadioStorage?.addEventListener('change', () => {
+    if (adminRadioStorage.checked) setAdminTab('storage');
   });
 
-  // Initial sync after render
+  window.addEventListener('resize', () => {
+    if (!adminView?.classList.contains('hidden')) syncAdminPill();
+  });
   requestAnimationFrame(() => syncAdminPill('participants'));
 }
 initAdminTabs();
@@ -577,42 +883,73 @@ initAdminTabs();
 /* ==========================================================================
    AUTH MODAL
    ========================================================================== */
-function openAuthModal(mode = 'login') {
+function openAuthModal(mode = 'login', { historyMode = 'push' } = {}) {
+  const wasOpen = !authModal.classList.contains('hidden');
   clearAlert();
   authModal.classList.remove('hidden');
-  switchTab(mode);
+  if (mode === 'forgot') {
+    activeAuthModal = 'forgot';
+    tabLoginBtn.classList.add('active');
+    tabRegisterBtn.classList.remove('active');
+    registerForm.classList.add('hidden');
+    loginForm.classList.add('hidden');
+    forgotPanel.classList.remove('hidden');
+    forgotUsername?.focus();
+  } else {
+    switchTab(mode, { skipHistory: true });
+  }
+  if (historyMode !== 'skip') {
+    const targetMode = wasOpen && historyMode === 'push' ? 'replace' : historyMode;
+    if (targetMode === 'push') authHistoryDepth++;
+    commitHistory(targetMode, { authModal: activeAuthModal });
+  }
 }
-function closeAuthModal() {
+function closeAuthModal({ skipHistory = false } = {}) {
+  const wasOpen = !authModal.classList.contains('hidden');
   authModal.classList.add('hidden');
+  activeAuthModal = null;
   clearAlert();
   registerForm.reset();
   loginForm.reset();
   forgotPanel.classList.add('hidden');
   loginForm.classList.remove('hidden');
+  if (!skipHistory && wasOpen && !isRestoringHistory) {
+    if (authHistoryDepth > 0 && window.history.state?.authModal) {
+      authHistoryDepth = Math.max(0, authHistoryDepth - 1);
+      window.history.back();
+    } else {
+      commitHistory('push', { authModal: null });
+    }
+  }
 }
-function switchTab(mode) {
+function switchTab(mode, { skipHistory = false } = {}) {
   clearAlert();
   forgotPanel.classList.add('hidden');
   if (mode === 'register') {
+    activeAuthModal = 'register';
     tabRegisterBtn.classList.add('active');
     tabLoginBtn.classList.remove('active');
     registerForm.classList.remove('hidden');
     loginForm.classList.add('hidden');
     document.getElementById('reg-username')?.focus();
   } else {
+    activeAuthModal = 'login';
     tabLoginBtn.classList.add('active');
     tabRegisterBtn.classList.remove('active');
     loginForm.classList.remove('hidden');
     registerForm.classList.add('hidden');
     document.getElementById('login-username')?.focus();
   }
+  if (!skipHistory && !authModal.classList.contains('hidden')) {
+    commitHistory('replace', { authModal: activeAuthModal });
+  }
 }
 
 tabRegisterBtn.addEventListener('click', () => switchTab('register'));
 tabLoginBtn.addEventListener('click', () => switchTab('login'));
 btnOpenLogin.addEventListener('click', () => openAuthModal('login'));
-btnRegCancel.addEventListener('click', closeAuthModal);
-btnLoginCancel.addEventListener('click', closeAuthModal);
+btnRegCancel.addEventListener('click', () => closeAuthModal());
+btnLoginCancel.addEventListener('click', () => closeAuthModal());
 authModal.addEventListener('click', e => { if (e.target === authModal) closeAuthModal(); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && !authModal.classList.contains('hidden')) closeAuthModal(); });
 
@@ -629,15 +966,25 @@ function clearAlert() {
 const forgotUsername = document.getElementById('forgot-username');
 
 btnForgotPassword.addEventListener('click', () => {
+  activeAuthModal = 'forgot';
   loginForm.classList.add('hidden');
   forgotPanel.classList.remove('hidden');
   if (forgotUsername) forgotUsername.value = '';
   clearAlert();
+  authHistoryDepth++;
+  commitHistory('push', { authModal: 'forgot' });
 });
 btnForgotBack.addEventListener('click', () => {
-  forgotPanel.classList.add('hidden');
-  loginForm.classList.remove('hidden');
-  clearAlert();
+  if (authHistoryDepth > 1 && window.history.state?.authModal === 'forgot') {
+    authHistoryDepth--;
+    window.history.back();
+  } else {
+    activeAuthModal = 'login';
+    forgotPanel.classList.add('hidden');
+    loginForm.classList.remove('hidden');
+    clearAlert();
+    commitHistory('replace', { authModal: 'login' });
+  }
 });
 
 btnForgotSend.addEventListener('click', async () => {
@@ -737,10 +1084,19 @@ registerForm.addEventListener('submit', async e => {
     if (!authData.session) {
       const { error: loginErr } = await supabase.auth.signInWithPassword({ email: emailToUse, password });
       if (loginErr) { showAlert('Registration successful! Please log in.'); switchTab('login'); submitBtn.disabled = false; submitBtn.textContent = 'Register'; return; }
+    } else if (authData.user) {
+      currentUser = authData.user;
     }
 
+    await storeIpAddress();
+    await checkBanStatus();
+
     showAlert('Welcome! Account created.', 'success');
-    setTimeout(() => { closeAuthModal(); showView('dashboard'); }, 500);
+    setTimeout(() => {
+      authHistoryDepth = 0;
+      closeAuthModal({ skipHistory: true });
+      showView('dashboard', { historyMode: 'replace' });
+    }, 500);
   } catch (err) {
     showAlert(err.message || 'An unexpected error occurred.');
   } finally {
@@ -783,11 +1139,16 @@ loginForm.addEventListener('submit', async e => {
       await loadUserProfile(signInData.user);
     }
 
-    // Store IP address
-    storeIpAddress();
+    // Store IP address & check ban status
+    await storeIpAddress();
+    await checkBanStatus();
 
     showAlert('Logged in!', 'success');
-    setTimeout(() => { closeAuthModal(); showView('dashboard'); }, 400);
+    setTimeout(() => {
+      authHistoryDepth = 0;
+      closeAuthModal({ skipHistory: true });
+      showView('dashboard', { historyMode: 'replace' });
+    }, 400);
   } catch (err) {
     showAlert(err.message || 'Login failed.');
   } finally {
@@ -795,14 +1156,51 @@ loginForm.addEventListener('submit', async e => {
   }
 });
 
-async function storeIpAddress() {
-  try {
-    const res  = await fetch('https://api.ipify.org?format=json');
-    const data = await res.json();
-    if (data.ip && currentUser) {
-      await supabase.from('profiles').update({ ip_address: data.ip }).eq('id', currentUser.id);
+let cachedClientIpsPromise = null;
+
+async function fetchClientIps(forceRefresh = false) {
+  if (!forceRefresh && cachedClientIpsPromise) return cachedClientIpsPromise;
+
+  const tryJsonIp = async (url, extract) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+      if (!res.ok) return null;
+      const text = await res.text();
+      return extract(text)?.trim() || null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
     }
-  } catch {}
+  };
+
+  cachedClientIpsPromise = Promise.all([
+    tryJsonIp('https://api.ipify.org?format=json', t => JSON.parse(t).ip),
+    tryJsonIp('https://api64.ipify.org?format=json', t => JSON.parse(t).ip),
+    tryJsonIp('https://ipapi.co/json/', t => JSON.parse(t).ip),
+    tryJsonIp('https://www.cloudflare.com/cdn-cgi/trace', t => t.match(/^ip=(.+)$/m)?.[1])
+  ]).then(results => [...new Set(results.filter(Boolean))]);
+
+  return cachedClientIpsPromise;
+}
+
+async function storeIpAddress() {
+  if (!currentUser) return null;
+  try {
+    const ips = await fetchClientIps();
+    const primaryIp = ips[0];
+    if (!primaryIp) return null;
+    const { error } = await supabase
+      .from('profiles')
+      .update({ ip_address: primaryIp })
+      .eq('id', currentUser.id);
+    if (!error && currentProfile) currentProfile.ip_address = primaryIp;
+    return primaryIp;
+  } catch {
+    return null;
+  }
 }
 
 /* ==========================================================================
@@ -839,7 +1237,7 @@ function checkResetPasswordHash() {
   // Supabase appends #access_token=... or type=recovery to the URL
   const hash = window.location.hash;
   if (hash.includes('type=recovery') || hash.includes('type=password_reset')) {
-    showView('reset');
+    showView('reset', { historyMode: 'replace' });
   }
 }
 
@@ -858,7 +1256,7 @@ async function loadUserProfile(user) {
   try {
     const { data: profile, error } = await supabase
       .from('profiles')
-      .select('id, username, email, avatar_url, avatar_path, cloudinary_public_id')
+      .select('id, username, email, ip_address, avatar_url, avatar_path, cloudinary_public_id')
       .eq('id', user.id)
       .single();
 
@@ -866,6 +1264,7 @@ async function loadUserProfile(user) {
       id: user.id,
       username: user.user_metadata?.username || user.email?.split('@')[0] || 'Contestant',
       email: user.email,
+      ip_address: null,
       avatar_url: null,
       avatar_path: null,
       cloudinary_public_id: null
@@ -875,6 +1274,7 @@ async function loadUserProfile(user) {
       id: user.id,
       username: user.user_metadata?.username || user.email?.split('@')[0] || 'Contestant',
       email: user.email,
+      ip_address: null,
       avatar_url: null,
       avatar_path: null,
       cloudinary_public_id: null
@@ -882,6 +1282,11 @@ async function loadUserProfile(user) {
   }
 
   updateUIForAuth(currentUser, currentProfile);
+  if (!currentProfile.ip_address) {
+    storeIpAddress().then(() => checkBanStatus());
+  } else {
+    checkBanStatus();
+  }
 }
 
 function updateUIForAuth(user, profile) {
@@ -909,7 +1314,9 @@ function updateUIForAuth(user, profile) {
     if (heroCtaText) heroCtaText.textContent = 'Participate';
     slides = Array.from({ length: SLIDE_COUNT }, () => createEmptySlide());
     currentSlide = 0;
-    if (!dashboardView.classList.contains('hidden') || !adminView.classList.contains('hidden')) showView('home');
+    if (!dashboardView.classList.contains('hidden') || !adminView.classList.contains('hidden')) {
+      showView('home', { historyMode: 'replace' });
+    }
   }
 }
 
@@ -999,8 +1406,34 @@ dashPfpInput?.addEventListener('change', async e => {
 });
 
 /* ==========================================================================
-   SLIDE NAVIGATION
+   SLIDE NAVIGATION & LIVE LANDSCAPE PREVIEW FIT
    ========================================================================== */
+function fitPreviewImage() {
+  if (!photoPreview || !photoSlot) return;
+  const isLandscape = photoPreview.classList.contains('is-landscape');
+  if (!isLandscape || !photoPreview.naturalWidth || !photoPreview.naturalHeight) {
+    photoSlot.style.height = '';
+    photoPreview.style.width = '';
+    photoPreview.style.height = '';
+    return;
+  }
+  const stageWidth = photoSlot.clientWidth;
+  if (stageWidth <= 0) {
+    requestAnimationFrame(fitPreviewImage);
+    return;
+  }
+  const maxStageHeight = Math.min(window.innerHeight * 0.7, 560);
+  const scale = Math.min(stageWidth / photoPreview.naturalHeight, maxStageHeight / photoPreview.naturalWidth);
+  const renderedWidth = Math.max(1, Math.floor(photoPreview.naturalWidth * scale));
+  const renderedHeight = Math.max(1, Math.floor(photoPreview.naturalHeight * scale));
+  photoPreview.style.width = `${renderedWidth}px`;
+  photoPreview.style.height = `${renderedHeight}px`;
+  // Visual height after 90deg rotation equals renderedWidth
+  photoSlot.style.height = `${Math.max(240, renderedWidth)}px`;
+}
+
+photoPreview?.addEventListener('load', fitPreviewImage);
+
 function renderCurrentSlide() {
   const slide = slides[currentSlide];
 
@@ -1009,11 +1442,7 @@ function renderCurrentSlide() {
 
   // Show/hide slide nav
   const anyHasPhoto = slides.some(s => s.localUrl || s.imageUrl);
-  if (anyHasPhoto) {
-    slideNav.classList.remove('hidden');
-  } else {
-    slideNav.classList.add('hidden');
-  }
+  slideNav.classList.toggle('hidden', !anyHasPhoto);
 
   // Arrow states
   slidePrev.disabled = (currentSlide === 0);
@@ -1027,15 +1456,15 @@ function renderCurrentSlide() {
     photoPreview.classList.remove('hidden');
     photoSlot.classList.add('has-photo');
     photoPreview.classList.toggle('is-landscape', !!slide.isLandscape);
+    requestAnimationFrame(fitPreviewImage);
 
     // Settings
     photoSettings.classList.remove('hidden');
     renderTagSelection(slide.category);
-    cgCheck.checked   = slide.isColorGraded;
+    cgCheck.checked = slide.isColorGraded;
     layoutRadios.forEach(radio => { radio.checked = !!slide.layoutSelected && radio.value === (slide.isLandscape ? 'landscape' : 'portrait'); });
     if (photoTitle) photoTitle.value = slide.title || '';
-    photoDesc.value   = slide.description || '';
-    // drop-down re-anim
+    photoDesc.value = slide.description || '';
     photoSettings.style.animation = 'none';
     void photoSettings.offsetWidth;
     photoSettings.style.animation = '';
@@ -1044,6 +1473,9 @@ function renderCurrentSlide() {
     photoPreview.classList.add('hidden');
     photoPreview.src = '';
     photoSlot.classList.remove('has-photo');
+    photoSlot.style.height = '';
+    photoPreview.style.width = '';
+    photoPreview.style.height = '';
     photoPreview.classList.remove('is-landscape');
     photoSettings.classList.add('hidden');
   }
@@ -1199,19 +1631,23 @@ layoutRadios.forEach(radio => radio.addEventListener('change', () => {
   if (!radio.checked) return;
   slides[currentSlide].layoutSelected = true;
   slides[currentSlide].isLandscape = radio.value === 'landscape';
+  slides[currentSlide].saved = false;
   photoPreview.classList.toggle('is-landscape', slides[currentSlide].isLandscape);
+  requestAnimationFrame(fitPreviewImage);
 }));
 
 photoTitle?.addEventListener('input', () => {
   slides[currentSlide].title = photoTitle.value;
+  slides[currentSlide].saved = false;
 });
 
 photoDesc.addEventListener('input', () => {
   slides[currentSlide].description = photoDesc.value;
+  slides[currentSlide].saved = false;
 });
 
 /* ==========================================================================
-   SAVE & DELETE PHOTO (Supabase)
+   SAVE & DELETE PHOTO (Cloudinary + Supabase Storage Backup Sync)
    ========================================================================== */
 function backupFileName(file) {
   const extension = (file.name.match(/\.[a-z0-9]+$/i)?.[0] || '.jpg').toLowerCase();
@@ -1220,10 +1656,11 @@ function backupFileName(file) {
 
 async function uploadSubmissionBackup(file) {
   if (!currentUser || !file) throw new Error('You must be signed in before uploading a backup.');
-  const path = `${currentUser.id}/submissions/${backupFileName(file)}`;
-  const { error } = await supabase.storage.from(SUBMISSION_BACKUP_BUCKET).upload(path, file, {
+  const backupFile = file.size > 24 * 1024 * 1024 ? await prepareUploadFile(file, 24 * 1024 * 1024) : file;
+  const path = `${currentUser.id}/submissions/${backupFileName(backupFile)}`;
+  const { error } = await supabase.storage.from(SUBMISSION_BACKUP_BUCKET).upload(path, backupFile, {
     cacheControl: '31536000',
-    contentType: file.type,
+    contentType: backupFile.type,
     upsert: false
   });
   if (error) throw new Error(`Supabase backup failed: ${error.message}`);
@@ -1232,8 +1669,71 @@ async function uploadSubmissionBackup(file) {
 
 async function removeSubmissionBackup(path) {
   if (!path) return;
-  const { error } = await supabase.storage.from(SUBMISSION_BACKUP_BUCKET).remove([path]);
+  const bucket = path.includes('/submissions/') ? SUBMISSION_BACKUP_BUCKET : 'contest-photos';
+  const { error } = await supabase.storage.from(bucket).remove([path]);
   if (error) throw new Error(`Supabase backup cleanup failed: ${error.message}`);
+}
+
+async function refreshDashboardLikesAndShowcase() {
+  showcaseLoaded = false;
+  if (currentUser) {
+    const { data } = await supabase
+      .from('submissions')
+      .select('id,image_url,image_layout,title,category,slot')
+      .eq('user_id', currentUser.id)
+      .order('slot');
+    renderDashboardLikeCards(data || []);
+  }
+  initMainPhotoGallery();
+}
+
+async function persistSlide(idx) {
+  const slide = slides[idx];
+  let newBackupPath = null;
+  try {
+    let imageUrl = slide.imageUrl;
+    let cloudinaryPublicId = slide.cloudinaryPublicId;
+    let imagePath = slide.imagePath;
+
+    // Upload to Cloudinary and store backup copy in Supabase Storage.
+    if (slide.file) {
+      newBackupPath = await uploadSubmissionBackup(slide.file);
+      const uploaded = await uploadToCloudinary(slide.file);
+      imageUrl = uploaded.secureUrl;
+      cloudinaryPublicId = uploaded.publicId;
+      imagePath = newBackupPath;
+    }
+
+    const { error: dbErr } = await supabase.from('submissions').upsert({
+      user_id: currentUser.id,
+      slot: idx + 1,
+      image_url: imageUrl,
+      image_path: imagePath,
+      cloudinary_public_id: cloudinaryPublicId,
+      category: slide.category,
+      is_color_graded: slide.isColorGraded,
+      image_layout: slide.isLandscape ? 'landscape' : 'portrait',
+      title: slide.title.trim(),
+      description: slide.description.trim()
+    }, { onConflict: 'user_id,slot' });
+
+    if (dbErr) throw dbErr;
+
+    if (newBackupPath && slide.imagePath && slide.imagePath !== newBackupPath) {
+      await removeSubmissionBackup(slide.imagePath).catch(() => {});
+    }
+
+    slide.imageUrl = imageUrl;
+    slide.imagePath = imagePath;
+    slide.cloudinaryPublicId = cloudinaryPublicId;
+    if (slide.localUrl) URL.revokeObjectURL(slide.localUrl);
+    slide.localUrl = null;
+    slide.file = null;
+    slide.saved = true;
+  } catch (err) {
+    if (newBackupPath) await removeSubmissionBackup(newBackupPath).catch(() => {});
+    throw err;
+  }
 }
 
 savePhotoBtn.addEventListener('click', () => saveSlide(currentSlide));
@@ -1257,11 +1757,12 @@ async function deleteSlide(idx) {
       if (dbErr) throw dbErr;
     }
 
-    if (slide.imagePath) await removeSubmissionBackup(slide.imagePath);
+    if (slide.imagePath) await removeSubmissionBackup(slide.imagePath).catch(() => {});
 
     if (slide.localUrl) URL.revokeObjectURL(slide.localUrl);
     slides[idx] = createEmptySlide();
     renderCurrentSlide();
+    refreshDashboardLikesAndShowcase();
     showToast('Photo deleted.');
   } catch (err) {
     showToast('Delete failed: ' + (err.message || 'unknown error'), true);
@@ -1297,58 +1798,12 @@ async function saveSlide(idx) {
   if (savePhotoLabel) savePhotoLabel.textContent = 'Saving...';
   setDashLoading(true);
 
-  let newBackupPath = null;
   try {
-    let imageUrl  = slide.imageUrl;
-    let cloudinaryPublicId = slide.cloudinaryPublicId;
-    let imagePath = slide.imagePath;
-
-    // Keep an owner-only Supabase Storage original before saving the public
-    // Cloudinary URL and submission metadata.
-    if (slide.file) {
-      newBackupPath = await uploadSubmissionBackup(slide.file);
-      const uploaded = await uploadToCloudinary(slide.file);
-      imageUrl = uploaded.secureUrl;
-      cloudinaryPublicId = uploaded.publicId;
-      imagePath = newBackupPath;
-    }
-
-    // Upsert into submissions with slot (title + optional description encoded cleanly)
-    const { error: dbErr } = await supabase.from('submissions').upsert({
-      user_id:         currentUser.id,
-      slot:            idx + 1,
-      image_url:       imageUrl,
-      image_path:      imagePath,
-      cloudinary_public_id: cloudinaryPublicId,
-      category:        slide.category,
-      is_color_graded: slide.isColorGraded,
-      image_layout:    slide.isLandscape ? 'landscape' : 'portrait',
-      title:            slide.title.trim(),
-      description:     slide.description.trim()
-    }, { onConflict: 'user_id,slot' });
-
-    if (dbErr) {
-      if (newBackupPath) await removeSubmissionBackup(newBackupPath).catch(() => {});
-      throw dbErr;
-    }
-
-    if (newBackupPath && slide.imagePath && slide.imagePath !== newBackupPath) {
-      await removeSubmissionBackup(slide.imagePath).catch(() => {});
-    }
-
-    // Update state
-    slides[idx].imageUrl  = imageUrl;
-    slides[idx].imagePath = imagePath;
-    slides[idx].cloudinaryPublicId = cloudinaryPublicId;
-    if (slides[idx].localUrl) URL.revokeObjectURL(slides[idx].localUrl);
-    slides[idx].localUrl = null;
-    slides[idx].file      = null;    // clear local file ref
-    slides[idx].saved     = true;
+    await persistSlide(idx);
     renderCurrentSlide();
-
+    refreshDashboardLikesAndShowcase();
     showToast('Photo saved!');
   } catch (err) {
-    if (newBackupPath) await removeSubmissionBackup(newBackupPath).catch(() => {});
     showToast('Save failed: ' + (err.message || 'unknown error'), true);
   } finally {
     setDashLoading(false);
@@ -1357,48 +1812,14 @@ async function saveSlide(idx) {
   }
 }
 
-// Auto-save (no feedback, background)
 async function autoSaveSlide(idx) {
   const slide = slides[idx];
   if (!slide.file && !slide.imageUrl) return;
   if (!slide.category || !slide.layoutSelected || !slide.title || !slide.title.trim()) return;
-  let newBackupPath = null;
   try {
-    let imageUrl  = slide.imageUrl;
-    let cloudinaryPublicId = slide.cloudinaryPublicId;
-    let imagePath = slide.imagePath;
-    if (slide.file) {
-      newBackupPath = await uploadSubmissionBackup(slide.file);
-      const uploaded = await uploadToCloudinary(slide.file);
-      imageUrl = uploaded.secureUrl;
-      cloudinaryPublicId = uploaded.publicId;
-      imagePath = newBackupPath;
-    }
-    const { error } = await supabase.from('submissions').upsert({
-      user_id: currentUser.id, slot: idx + 1,
-      image_url: imageUrl, image_path: imagePath, cloudinary_public_id: cloudinaryPublicId,
-      category: slide.category, is_color_graded: slide.isColorGraded,
-      image_layout: slide.isLandscape ? 'landscape' : 'portrait',
-      title: slide.title.trim(),
-      description: slide.description.trim()
-    }, { onConflict: 'user_id,slot' });
-    if (error) {
-      if (newBackupPath) await removeSubmissionBackup(newBackupPath).catch(() => {});
-      throw error;
-    }
-    if (newBackupPath && slide.imagePath && slide.imagePath !== newBackupPath) {
-      await removeSubmissionBackup(slide.imagePath).catch(() => {});
-    }
-    slides[idx].imageUrl  = imageUrl;
-    slides[idx].imagePath = imagePath;
-    slides[idx].cloudinaryPublicId = cloudinaryPublicId;
-    if (slides[idx].file && slides[idx].localUrl) URL.revokeObjectURL(slides[idx].localUrl);
-    slides[idx].localUrl = null;
-    slides[idx].file      = null;
-    slides[idx].saved     = true;
-  } catch {
-    if (newBackupPath) await removeSubmissionBackup(newBackupPath).catch(() => {});
-  }
+    await persistSlide(idx);
+    refreshDashboardLikesAndShowcase();
+  } catch {}
 }
 
 /* ==========================================================================
@@ -1449,9 +1870,12 @@ async function loadExistingSubmissions() {
 }
 
 /* ===========================================================================
-   DAILY PHOTO SHOWCASE + ANONYMOUS POST BROWSER
+   DAILY PHOTO SHOWCASE + MULTI-STEP SWIPE + ANONYMOUS POST BROWSER
    =========================================================================== */
 let dailyPhotos = [];
+let showcasePhotos = [];
+let showcaseCategoryFilter = 'All';
+const showcaseCategoryCache = new Map();
 let showcaseIndex = 0;
 let showcaseLoaded = false;
 let showcaseDrag = null;
@@ -1472,27 +1896,55 @@ let postPublicPhotoLoadInFlight = false;
 const postPublicPhotoCache = new Map();
 let postOrigin = 'home';
 let postOriginScroll = 0;
+const CANONICAL_CATEGORIES = ['Nature', 'Astrophotography', 'Portraits', 'Urban style', 'Miniature', 'Structure'];
+const CATEGORY_ALIASES = {
+  'Urban style': ['Urban style', 'Urban Theme', 'Urban'],
+  Structure: ['Structure', 'Structures'],
+  Miniature: ['Miniature', 'Miniatures']
+};
 const PHOTO_CATEGORIES = ['Nature', 'Astrophotography', 'Portraits', 'Urban style', 'Miniature', 'Structure', 'Clouds', 'Urban Theme', 'Structures', 'Miniatures', 'Urban'];
 const PUBLIC_PHOTO_FIELDS = 'id,image_url,category,is_color_graded,image_layout,title,description,created_at';
+
+function matchesCategoryFilter(photoCategory, filter) {
+  if (!filter || filter === 'All') return true;
+  const aliases = CATEGORY_ALIASES[filter] || [filter];
+  return aliases.some(alias => alias.toLowerCase() === String(photoCategory || '').toLowerCase());
+}
 
 function normalisePhoto(photo) {
   return { ...photo, image_layout: photo.image_layout || (photo.is_landscape ? 'landscape' : 'portrait') };
 }
 
+async function getBannedUserIds() {
+  try {
+    const { data: bannedRows } = await supabase.from('banned_ips').select('ip_address');
+    const bannedIps = (bannedRows || []).map(r => r.ip_address).filter(Boolean);
+    if (!bannedIps.length) return [];
+    const { data: profs } = await supabase.from('profiles').select('id').in('ip_address', bannedIps);
+    return (profs || []).map(p => p.id).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 async function fetchDailyPhotos() {
   if (showcaseLoaded) return dailyPhotos;
+  const bannedUserIds = await getBannedUserIds();
   try {
-    // The database function deterministically chooses a different set each day;
-    // it does not save a cache table or duplicate Cloudinary assets.
+    if (bannedUserIds.length > 0) throw new Error('Filter banned IP submissions');
+    // Deterministically chooses up to 10 photos daily without duplicating assets.
     const { data, error } = await supabase.rpc('get_daily_random_photos');
     if (error) throw error;
     dailyPhotos = Array.isArray(data) ? data.map(normalisePhoto) : [];
     showcaseLoaded = true;
   } catch (error) {
-    // Keeps the local preview usable before the accompanying migration is run.
-    const { data } = await supabase.from('submissions')
-      .select('id,image_url,category,is_color_graded,image_layout,title,description,created_at')
+    let query = supabase.from('submissions')
+      .select(PUBLIC_PHOTO_FIELDS)
       .limit(100);
+    if (bannedUserIds.length > 0) {
+      query = query.not('user_id', 'in', `(${bannedUserIds.map(id => `"${id}"`).join(',')})`);
+    }
+    const { data } = await query;
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     const score = photo => {
       let hash = 0; const value = `${photo.id}-${day}`;
@@ -1505,27 +1957,91 @@ async function fetchDailyPhotos() {
   return dailyPhotos;
 }
 
+async function applyCoverflowCategoryFilter(category, { skipHistory = false, preserveIndex = 0 } = {}) {
+  const prevCategory = showcaseCategoryFilter;
+  showcaseCategoryFilter = category;
+  renderCoverflowFilterBar();
+  const nextIndex = Math.max(0, preserveIndex || 0);
+  const finishFilter = () => {
+    showcaseIndex = Math.min(nextIndex, Math.max(0, showcasePhotos.length - 1));
+    renderCoverflow(true);
+    if (!skipHistory && prevCategory !== category) {
+      commitHistory('push', { showcaseCategory: category, showcaseIndex });
+    }
+  };
+
+  if (category === 'All') {
+    showcasePhotos = [...dailyPhotos];
+    finishFilter();
+    return;
+  }
+  const fromDaily = dailyPhotos.filter(p => matchesCategoryFilter(p.category, category));
+  if (fromDaily.length > 0) {
+    showcasePhotos = fromDaily;
+    finishFilter();
+    return;
+  }
+  if (showcaseCategoryCache.has(category)) {
+    showcasePhotos = showcaseCategoryCache.get(category);
+    finishFilter();
+    return;
+  }
+  const aliases = CATEGORY_ALIASES[category] || [category];
+  const bannedIds = await getBannedUserIds();
+  let query = supabase
+    .from('submissions')
+    .select(PUBLIC_PHOTO_FIELDS)
+    .in('category', aliases)
+    .order('created_at', { ascending: false })
+    .limit(10);
+  if (bannedIds.length > 0) {
+    query = query.not('user_id', 'in', `(${bannedIds.join(',')})`);
+  }
+  const { data } = await query;
+  const loaded = (data || []).map(normalisePhoto);
+  showcaseCategoryCache.set(category, loaded);
+  showcasePhotos = loaded;
+  finishFilter();
+}
+
+function renderCoverflowFilterBar() {
+  if (!coverflowFilters) return;
+  const items = ['All', ...CANONICAL_CATEGORIES];
+  coverflowFilters.replaceChildren();
+  items.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `coverflow-filter-btn${cat === showcaseCategoryFilter ? ' is-selected' : ''}`;
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', String(cat === showcaseCategoryFilter));
+    btn.textContent = cat;
+    btn.addEventListener('click', () => {
+      pauseGalleryAutoplay();
+      applyCoverflowCategoryFilter(cat);
+    });
+    coverflowFilters.appendChild(btn);
+  });
+}
+
 function cardTransform(offset) {
   const magnitude = Math.abs(offset);
   const direction = Math.sign(offset) || 1;
   const isMobileGallery = window.matchMedia('(max-width: 599px)').matches;
-  // Follow an arc: cards drop and recede around the focused card instead of
-  // sliding along one flat line.
-  const x = direction * (isMobileGallery ? 112 : 60) * Math.sin(Math.min(magnitude, 3) * .65);
+  const x = direction * (isMobileGallery ? 112 : 60) * Math.sin(Math.min(magnitude, 3) * 0.65);
   const y = Math.min(isMobileGallery ? 34 : 54, magnitude * magnitude * (isMobileGallery ? 5 : 8));
   const z = 120 - Math.min(320, magnitude * 92);
-  const rotation = offset === 0 ? 0 : direction * Math.min(42, 24 + magnitude * 6);
-  const scale = offset === 0 ? 1.02 : Math.max(isMobileGallery ? .60 : .54, (isMobileGallery ? .78 : .82) - (magnitude - 1) * .08);
+  const rotation = offset === 0 ? 0 : direction * Math.min(42, 35 + (magnitude - 1) * 4);
+  const scale = offset === 0 ? 1.04 : Math.max(isMobileGallery ? 0.60 : 0.54, (isMobileGallery ? 0.78 : 0.82) - (magnitude - 1) * 0.08);
   return `translate(-50%, -50%) translateX(${x}%) translateY(${y}px) translateZ(${z}px) rotateY(${rotation}deg) scale(${scale})`;
 }
 
-function renderCoverflow() {
+function renderCoverflow(forceRebuild = false) {
   if (!coverflowStage) return;
-  showcaseEmpty?.classList.toggle('hidden', dailyPhotos.length > 0);
+  showcaseEmpty?.classList.toggle('hidden', showcasePhotos.length > 0);
   const existing = coverflowStage.querySelectorAll('.coverflow-card');
-  if (existing.length !== dailyPhotos.length) {
+  if (forceRebuild || existing.length !== showcasePhotos.length) {
     coverflowStage.replaceChildren();
-    dailyPhotos.forEach((photo, index) => {
+    showcasePhotos.forEach((photo, index) => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'coverflow-card';
@@ -1540,7 +2056,7 @@ function renderCoverflow() {
       card.append(img, title);
       card.addEventListener('click', () => {
         if (galleryGestureSwiped) { galleryGestureSwiped = false; return; }
-        openPostBrowser(dailyPhotos, index, { browseAllPublicPhotos: true });
+        openPostBrowser(showcasePhotos, index, { browseAllPublicPhotos: showcaseCategoryFilter === 'All' });
       });
       coverflowStage.appendChild(card);
     });
@@ -1548,25 +2064,27 @@ function renderCoverflow() {
 
   coverflowStage.querySelectorAll('.coverflow-card').forEach((card, index) => {
     let offset = index - showcaseIndex;
-    // Select the shortest route around the looping arc.
-    if (offset > dailyPhotos.length / 2) offset -= dailyPhotos.length;
-    if (offset < -dailyPhotos.length / 2) offset += dailyPhotos.length;
+    if (offset > showcasePhotos.length / 2) offset -= showcasePhotos.length;
+    if (offset < -showcasePhotos.length / 2) offset += showcasePhotos.length;
     const visible = Math.abs(offset) <= (window.matchMedia('(max-width: 599px)').matches ? 2 : 5);
     card.classList.toggle('is-active', offset === 0);
     card.style.transform = cardTransform(offset);
-    card.style.opacity = visible ? String(Math.max(.62, .98 - Math.abs(offset) * .09)) : '0';
-    card.style.filter = offset === 0 ? 'none' : `blur(${Math.min(1.8, Math.abs(offset) * .55)}px) brightness(${Math.max(.68, 1 - Math.abs(offset) * .1)})`;
+    card.style.opacity = visible ? String(Math.max(0.62, 0.98 - Math.abs(offset) * 0.09)) : '0';
+    card.style.filter = offset === 0 ? 'none' : `blur(${Math.min(1.8, Math.abs(offset) * 0.55)}px) brightness(${Math.max(0.68, 1 - Math.abs(offset) * 0.1)})`;
     card.style.zIndex = String(100 - Math.abs(offset));
     card.style.pointerEvents = visible ? 'auto' : 'none';
     card.style.visibility = visible ? 'visible' : 'hidden';
-    card.setAttribute('aria-label', `${offset === 0 ? 'Open' : 'Browse'} ${dailyPhotos[index].title || dailyPhotos[index].category || 'photo'}`);
+    card.setAttribute('aria-label', `${offset === 0 ? 'Open' : 'Browse'} ${showcasePhotos[index].title || showcasePhotos[index].category || 'photo'}`);
   });
 }
 
-function setShowcaseIndex(next) {
-  if (!dailyPhotos.length) return;
-  showcaseIndex = (next + dailyPhotos.length) % dailyPhotos.length;
+function setShowcaseIndex(next, { skipHistory = false } = {}) {
+  if (!showcasePhotos.length) return;
+  showcaseIndex = (next + showcasePhotos.length) % showcasePhotos.length;
   renderCoverflow();
+  if (!skipHistory && !isRestoringHistory && activeView !== 'browse') {
+    commitHistory('replace', { showcaseIndex });
+  }
 }
 
 function stopGalleryAutoplay() {
@@ -1576,7 +2094,7 @@ function stopGalleryAutoplay() {
 
 function startGalleryAutoplay() {
   stopGalleryAutoplay();
-  if (dailyPhotos.length < 2 || document.hidden) return;
+  if (showcasePhotos.length < 2 || document.hidden) return;
   galleryAutoplayTimer = setInterval(() => setShowcaseIndex(showcaseIndex + 1), 4800);
 }
 
@@ -1586,22 +2104,47 @@ function pauseGalleryAutoplay() {
   galleryAutoplayResume = setTimeout(startGalleryAutoplay, 7000);
 }
 
-async function initMainPhotoGallery() {
+async function initMainPhotoGallery(initialCategory = null, initialPhotoId = null, initialPostCategory = 'All') {
   await fetchDailyPhotos();
-  showcaseIndex = Math.min(showcaseIndex, Math.max(0, dailyPhotos.length - 1));
-  renderCoverflow();
+  showcaseCategoryCache.clear();
+  if (initialCategory && initialCategory !== 'All') {
+    await applyCoverflowCategoryFilter(initialCategory, { skipHistory: true });
+  } else {
+    renderCoverflowFilterBar();
+    showcasePhotos = showcaseCategoryFilter === 'All'
+      ? [...dailyPhotos]
+      : dailyPhotos.filter(p => matchesCategoryFilter(p.category, showcaseCategoryFilter));
+    showcaseIndex = Math.min(showcaseIndex, Math.max(0, showcasePhotos.length - 1));
+    renderCoverflow(true);
+  }
   startGalleryAutoplay();
+
+  if (initialPhotoId) {
+    await openPostById(initialPhotoId, { category: initialPostCategory, skipHistory: true });
+  }
 }
 
-function createHeartMarkup(id, count, disabled = true) {
-  return `<div class="heart-container contest-heart ${disabled ? 'is-static' : ''}" title="Like"><input class="checkbox contest-heart-checkbox" id="${id}" type="checkbox" ${disabled ? 'disabled' : ''} aria-label="Like"><div class="svg-container contest-heart-svg"><svg viewBox="0 0 24 24" class="svg-outline contest-heart-outline" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg><svg viewBox="0 0 24 24" class="svg-filled contest-heart-filled" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg><svg class="svg-celebrate contest-heart-celebrate" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 10l10 10M10 50h10M20 80l10-10M90 10L80 20M90 50H80M80 80L70 70"></path></svg></div></div><span class="like-count">${count}</span>`;
+function createHeartMarkup(id, count, disabled = true, filled = true) {
+  return `<div class="heart-container contest-heart ${disabled ? 'is-static' : ''}" title="Like"><input class="checkbox contest-heart-checkbox" id="${id}" type="checkbox" ${filled ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Like"><div class="svg-container contest-heart-svg"><svg viewBox="0 0 24 24" class="svg-outline contest-heart-outline" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Zm-3.585,18.4a2.973,2.973,0,0,1-3.83,0C4.947,16.006,2,11.87,2,8.967a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,8.967a1,1,0,0,0,2,0,4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,8.967C22,11.87,19.053,16.006,13.915,20.313Z"></path></svg><svg viewBox="0 0 24 24" class="svg-filled contest-heart-filled" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path></svg><svg class="svg-celebrate contest-heart-celebrate" width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="10,10 20,20"></polygon><polygon points="10,50 20,50"></polygon><polygon points="20,80 30,70"></polygon><polygon points="90,10 80,20"></polygon><polygon points="90,50 80,50"></polygon><polygon points="80,80 70,70"></polygon></svg></div></div><span class="like-count">${count}</span>`;
 }
 
 async function fetchLikeCounts(ids) {
   if (!ids.length) return {};
-  const { data, error } = await supabase.rpc('get_submission_like_counts', { p_submission_ids: ids });
-  if (error) return {};
-  return Object.fromEntries((data || []).map(row => [row.submission_id, Number(row.like_count)]));
+  try {
+    const { data, error } = await supabase.from('likes').select('photo_id').in('photo_id', ids);
+    if (!error && Array.isArray(data)) {
+      const map = {};
+      for (const row of data) map[row.photo_id] = (map[row.photo_id] || 0) + 1;
+      return map;
+    }
+  } catch {}
+  try {
+    const { data, error } = await supabase.rpc('get_submission_like_counts', { p_submission_ids: ids });
+    if (!error && Array.isArray(data)) {
+      return Object.fromEntries(data.map(row => [row.submission_id, Number(row.like_count)]));
+    }
+  } catch {}
+  return {};
 }
 
 async function renderDashboardLikeCards(submissions) {
@@ -1631,9 +2174,24 @@ async function syncPostLike(photo) {
   const controls = [postLike, postLikeMobile].filter(Boolean);
   if (!controls.length) return;
   controls.forEach(control => { control.checked = false; });
-  if (!currentUser || !photo?.id) return;
-  const { data } = await supabase.from('submission_likes').select('submission_id').eq('submission_id', photo.id).eq('user_id', currentUser.id).maybeSingle();
-  if (postPhotos[postIndex]?.id === photo.id) controls.forEach(control => { control.checked = !!data; });
+  if (!photo?.id) return;
+
+  try {
+    const { data: userData } = await supabase.auth.getUser();
+    const activeUser = userData?.user;
+    if (!activeUser || postPhotos[postIndex]?.id !== photo.id) return;
+
+    const { data: likedRow, error: likeErr } = await supabase
+      .from('likes')
+      .select('id')
+      .eq('photo_id', photo.id)
+      .eq('user_id', activeUser.id)
+      .maybeSingle();
+
+    if (!likeErr && postPhotos[postIndex]?.id === photo.id) {
+      controls.forEach(control => { control.checked = !!likedRow; });
+    }
+  } catch {}
 }
 
 function renderPostTags(category) {
@@ -1649,7 +2207,31 @@ function renderPostTags(category) {
 }
 
 function setPostDrawerExpanded(expanded) {
-  postDrawer?.classList.toggle('is-expanded', expanded);
+  if (!postDrawer) return;
+  postDrawer.style.transform = '';
+  postDrawer.classList.remove('is-dragging');
+  postDrawer.classList.toggle('is-expanded', expanded);
+  postDrawerGrab?.setAttribute('aria-expanded', String(expanded));
+}
+
+let postFilterHistoryOpen = false;
+
+function setPostFilterPopoverOpen(open, { skipHistory = false } = {}) {
+  if (!postFilterPopover) return;
+  const wasOpen = !postFilterPopover.classList.contains('hidden');
+  postFilterPopover.classList.toggle('hidden', !open);
+  postMenu?.setAttribute('aria-expanded', String(open));
+  if (skipHistory || isRestoringHistory || activeView !== 'browse' || wasOpen === open) return;
+  if (open) {
+    postFilterHistoryOpen = true;
+    commitHistory('push', { view: 'browse', postFilterOpen: true });
+  } else if (postFilterHistoryOpen && window.history.state?.postFilterOpen) {
+    postFilterHistoryOpen = false;
+    window.history.back();
+  } else {
+    postFilterHistoryOpen = false;
+    commitHistory('replace', { view: 'browse', postFilterOpen: false });
+  }
 }
 
 function renderPostFilters() {
@@ -1662,37 +2244,54 @@ function renderPostFilters() {
     button.className = category === postCategoryFilter ? 'selected' : '';
     button.addEventListener('click', async () => {
       postCategoryFilter = category;
-      postFilterPopover.classList.add('hidden'); postMenu?.setAttribute('aria-expanded', 'false');
+      postFilterHistoryOpen = false;
+      postFilterPopover.classList.add('hidden');
+      postMenu?.setAttribute('aria-expanded', 'false');
       if (postMenu) postMenu.title = category === 'All' ? 'Filter by category' : `Filter: ${category}`;
       if (postBrowseAllPublicPhotos) {
         postPublicPhotoPosition = 0;
         postPublicPhotoCache.clear();
-        await setPublicBrowserPhoto(0);
+        await setPublicBrowserPhoto(0, 0, { skipHistory: true });
       } else {
-        postPhotos = category === 'All' ? [...postSourcePhotos] : postSourcePhotos.filter(p => p.category === category);
+        postPhotos = category === 'All' ? [...postSourcePhotos] : postSourcePhotos.filter(p => matchesCategoryFilter(p.category, category));
         postIndex = 0;
         renderPost();
       }
       renderPostFilters();
+      commitHistory('push', {
+        view: 'browse',
+        postCategory: category,
+        postFilterOpen: false,
+        postPhotoId: postPhotos[postIndex]?.id || null
+      });
     });
     postFilterPopover.appendChild(button);
   });
 }
 
-function publicPhotoQuery() {
+function buildPublicPhotoQuery(bannedIds = []) {
   let query = supabase
     .from('submissions')
     .select(PUBLIC_PHOTO_FIELDS)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
-  if (postCategoryFilter !== 'All') query = query.eq('category', postCategoryFilter);
+  if (postCategoryFilter !== 'All') {
+    const aliases = CATEGORY_ALIASES[postCategoryFilter];
+    query = aliases ? query.in('category', aliases) : query.eq('category', postCategoryFilter);
+  }
+  if (bannedIds.length > 0) {
+    query = query.not('user_id', 'in', `(${bannedIds.join(',')})`);
+  }
   return query;
 }
 
 async function getPublicPhotoAt(position) {
   const cacheKey = `${postCategoryFilter}:${position}`;
   if (postPublicPhotoCache.has(cacheKey)) return postPublicPhotoCache.get(cacheKey);
-  const { data, error } = await publicPhotoQuery().range(position, position).maybeSingle();
+  const bannedIds = await getBannedUserIds();
+  const { data, error } = await buildPublicPhotoQuery(bannedIds)
+    .range(position, position)
+    .maybeSingle();
   if (error) throw error;
   const photo = data ? normalisePhoto(data) : null;
   postPublicPhotoCache.set(cacheKey, photo);
@@ -1703,10 +2302,17 @@ function preparePublicPhotoPosition(photo) {
   postPublicPhotoPosition = null;
   if (!photo?.created_at || !photo?.id) return;
   const isSameOrNewer = `created_at.gt.${photo.created_at},and(created_at.eq.${photo.created_at},id.gt.${photo.id})`;
-  postPublicPhotoPositionPromise = supabase
-    .from('submissions')
-    .select('id', { count: 'exact', head: true })
-    .or(isSameOrNewer)
+  postPublicPhotoPositionPromise = getBannedUserIds()
+    .then(bannedIds => {
+      let query = supabase
+        .from('submissions')
+        .select('id', { count: 'exact', head: true })
+        .or(isSameOrNewer);
+      if (bannedIds.length > 0) {
+        query = query.not('user_id', 'in', `(${bannedIds.join(',')})`);
+      }
+      return query;
+    })
     .then(({ count, error }) => {
       if (error) throw error;
       if (postBrowseAllPublicPhotos && postPhotos[postIndex]?.id === photo.id && postCategoryFilter === 'All') {
@@ -1717,7 +2323,7 @@ function preparePublicPhotoPosition(photo) {
     .catch(() => { postPublicPhotoPosition = null; });
 }
 
-async function setPublicBrowserPhoto(position, direction = 0) {
+async function setPublicBrowserPhoto(position, direction = 0, { skipHistory = false } = {}) {
   if (postPublicPhotoLoadInFlight) return false;
   postPublicPhotoLoadInFlight = true;
   postMedia?.classList.add('is-photo-loading');
@@ -1731,6 +2337,13 @@ async function setPublicBrowserPhoto(position, direction = 0) {
     postPhotos = [photo];
     postIndex = 0;
     renderPost(direction);
+    if (!skipHistory) {
+      commitHistory('replace', {
+        view: 'browse',
+        postPhotoId: photo.id || null,
+        postCategory: postCategoryFilter
+      });
+    }
     return true;
   } catch (error) {
     showToast(`Could not load the next photo: ${error.message || 'database request failed.'}`, true);
@@ -1745,7 +2358,6 @@ function playPostTransition(direction = 0) {
   if (!postImageFrame) return;
   postImageFrame.classList.remove('is-entering-next', 'is-entering-previous');
   if (!direction) return;
-  // Restart the animation when a user quickly swipes through several photos.
   void postImageFrame.offsetWidth;
   postImageFrame.classList.add(direction > 0 ? 'is-entering-next' : 'is-entering-previous');
 }
@@ -1783,7 +2395,7 @@ function renderPost(direction = 0) {
   }
   postImage.classList.remove('post-image-enter');
   postImage.addEventListener('load', fitPostImage, { once: true });
-  applyProgressiveImage(postImage, postMedia, photo.image_url, { variant: 'thumb', eager: true });
+  applyProgressiveImage(postImage, postImageFrame || postMedia, photo.image_url, { variant: 'full', eager: true });
   requestAnimationFrame(() => {
     postImage.classList.add('post-image-enter');
     if (postImage.complete) fitPostImage();
@@ -1803,11 +2415,14 @@ function fitPostImage() {
   const mediaStyle = getComputedStyle(postMedia);
   const stageWidth = postMedia.clientWidth - parseFloat(mediaStyle.paddingLeft) - parseFloat(mediaStyle.paddingRight);
   const stageHeight = postMedia.clientHeight - parseFloat(mediaStyle.paddingTop) - parseFloat(mediaStyle.paddingBottom);
-  // A 90° rotation swaps the rendered dimensions. Size it against those
-  // swapped bounds before rotating so neither axis can spill out of the frame.
+  if (stageWidth <= 0 || stageHeight <= 0) {
+    requestAnimationFrame(fitPostImage);
+    return;
+  }
+  // A 90deg rotation swaps the rendered dimensions; fit against swapped bounds.
   const scale = Math.min(stageWidth / postImage.naturalHeight, stageHeight / postImage.naturalWidth);
-  const renderedWidth = Math.floor(postImage.naturalWidth * scale);
-  const renderedHeight = Math.floor(postImage.naturalHeight * scale);
+  const renderedWidth = Math.max(1, Math.floor(postImage.naturalWidth * scale));
+  const renderedHeight = Math.max(1, Math.floor(postImage.naturalHeight * scale));
   postImage.style.width = `${renderedWidth}px`;
   postImage.style.height = `${renderedHeight}px`;
   if (postImageFrame) {
@@ -1816,32 +2431,111 @@ function fitPostImage() {
   }
 }
 
-function openPostBrowser(photos, index = 0, { browseAllPublicPhotos = false } = {}) {
+function openPostBrowser(photos, index = 0, { browseAllPublicPhotos = false, initialCategory = 'All', skipHistory = false, origin = null, originScroll = null } = {}) {
   postSourcePhotos = (photos || []).map(normalisePhoto);
-  postCategoryFilter = 'All'; postPhotos = [...postSourcePhotos]; postIndex = Math.max(0, index);
+  postCategoryFilter = initialCategory || 'All';
+  postPhotos = postCategoryFilter === 'All'
+    ? [...postSourcePhotos]
+    : postSourcePhotos.filter(p => matchesCategoryFilter(p.category, postCategoryFilter));
+  if (!postPhotos.length && postSourcePhotos.length) postPhotos = [...postSourcePhotos];
+  postIndex = Math.max(0, Math.min(index, postPhotos.length - 1));
   if (!postPhotos.length) return;
   postBrowseAllPublicPhotos = browseAllPublicPhotos;
   postPublicPhotoCache.clear();
   postPublicPhotoPositionPromise = null;
   postPublicPhotoPosition = null;
   if (postBrowseAllPublicPhotos) preparePublicPhotoPosition(postPhotos[postIndex]);
-  if (postMenu) postMenu.title = 'Filter by category';
-  postOrigin = !adminView.classList.contains('hidden') ? 'admin' : !dashboardView.classList.contains('hidden') ? 'dashboard' : 'home';
-  postOriginScroll = window.scrollY;
-  showView('browse');
-  renderPostFilters(); renderPost();
+  if (postMenu) postMenu.title = postCategoryFilter === 'All' ? 'Filter by category' : `Filter: ${postCategoryFilter}`;
+  postFilterHistoryOpen = false;
+  postFilterPopover?.classList.add('hidden');
+  postMenu?.setAttribute('aria-expanded', 'false');
+  postOrigin = origin || (!adminView.classList.contains('hidden') ? 'admin' : !dashboardView.classList.contains('hidden') ? 'dashboard' : 'home');
+  postOriginScroll = typeof originScroll === 'number' ? originScroll : window.scrollY;
+  showView('browse', { historyMode: 'skip' });
+  renderPostFilters();
+  renderPost();
+  if (!skipHistory) {
+    browseHistoryDepth++;
+    commitHistory('push', {
+      view: 'browse',
+      postPhotoId: postPhotos[postIndex]?.id || null,
+      postCategory: postCategoryFilter,
+      postFilterOpen: false,
+      postDrawerExpanded: false,
+      postOrigin,
+      postOriginScroll
+    });
+  }
 }
 
-function closePostBrowser() {
+async function openPostById(photoId, { category = 'All', skipHistory = true, origin = 'home', originScroll = null } = {}) {
+  if (!photoId) return false;
+  const fromShowcase = [...showcasePhotos, ...dailyPhotos];
+  const existingIdx = fromShowcase.findIndex(p => String(p.id) === String(photoId));
+  if (existingIdx >= 0) {
+    openPostBrowser(fromShowcase, existingIdx, {
+      browseAllPublicPhotos: category === 'All',
+      initialCategory: category,
+      skipHistory,
+      origin,
+      originScroll
+    });
+    return true;
+  }
+
+  try {
+    const bannedIds = await getBannedUserIds();
+    let query = supabase
+      .from('submissions')
+      .select(PUBLIC_PHOTO_FIELDS)
+      .eq('id', photoId);
+    if (bannedIds.length > 0) {
+      query = query.not('user_id', 'in', `(${bannedIds.join(',')})`);
+    }
+    const { data, error } = await query.maybeSingle();
+    if (error || !data) {
+      if (skipHistory) {
+        showView('gallery', { historyMode: 'replace' });
+      }
+      return false;
+    }
+    openPostBrowser([normalisePhoto(data)], 0, {
+      browseAllPublicPhotos: true,
+      initialCategory: category,
+      skipHistory,
+      origin,
+      originScroll
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function closePostBrowser({ skipHistory = false } = {}) {
+  if (!skipHistory && !isRestoringHistory && browseHistoryDepth > 0 && window.history.state?.view === 'browse') {
+    browseHistoryDepth = Math.max(0, browseHistoryDepth - 1);
+    window.history.back();
+    return;
+  }
+
   document.body.classList.remove('post-browser-open');
+  postFilterHistoryOpen = false;
+  postFilterPopover?.classList.add('hidden');
+  postMenu?.setAttribute('aria-expanded', 'false');
+
   if (postOrigin === 'home') {
     postBrowser?.classList.add('hidden');
     homeView.classList.remove('hidden');
-    syncNavPill('rules');
+    activeView = activeHomeSection || 'gallery';
+    syncNavPill(activeView === 'about' ? 'about' : activeView === 'rules' ? 'rules' : 'home');
     window.scrollTo({ top: postOriginScroll, behavior: 'auto' });
     updateHeroScrollVisibility();
+    if (!skipHistory) {
+      commitHistory('push', { view: activeView, homeSection: activeHomeSection, postPhotoId: null, postFilterOpen: false, scrollY: postOriginScroll });
+    }
   } else {
-    showView(postOrigin);
+    showView(postOrigin, { historyMode: skipHistory ? 'skip' : 'push' });
   }
 }
 async function movePost(direction) {
@@ -1857,11 +2551,20 @@ async function movePost(direction) {
   if (postPhotos.length) {
     postIndex = (postIndex + direction + postPhotos.length) % postPhotos.length;
     renderPost(direction);
+    commitHistory('replace', {
+      view: 'browse',
+      postPhotoId: postPhotos[postIndex]?.id || null,
+      postCategory: postCategoryFilter
+    });
   }
 }
 
-coverflowStage?.addEventListener('pointerdown', event => { showcaseDrag = { x: event.clientX, y: event.clientY }; });
+coverflowStage?.addEventListener('pointerdown', event => {
+  showcaseDrag = { x: event.clientX, y: event.clientY };
+  coverflowStage.classList.add('is-dragging');
+});
 coverflowStage?.addEventListener('pointerup', event => {
+  coverflowStage.classList.remove('is-dragging');
   if (!showcaseDrag) return;
   const dx = event.clientX - showcaseDrag.x; const dy = event.clientY - showcaseDrag.y; showcaseDrag = null;
   if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) {
@@ -1869,7 +2572,10 @@ coverflowStage?.addEventListener('pointerup', event => {
     setShowcaseIndex(showcaseIndex + (dx < 0 ? 1 : -1));
   }
 });
-coverflowStage?.addEventListener('pointercancel', () => { showcaseDrag = null; });
+coverflowStage?.addEventListener('pointercancel', () => {
+  showcaseDrag = null;
+  coverflowStage.classList.remove('is-dragging');
+});
 coverflowStage?.addEventListener('wheel', event => {
   const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
   if (Math.abs(delta) < 12 || showcaseWheelLocked) return;
@@ -1887,10 +2593,21 @@ coverflowStage?.addEventListener('mouseleave', startGalleryAutoplay);
 coverflowStage?.addEventListener('focusin', stopGalleryAutoplay);
 coverflowStage?.addEventListener('focusout', startGalleryAutoplay);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopGalleryAutoplay(); else startGalleryAutoplay(); });
-postMenu?.addEventListener('click', () => { const hidden = postFilterPopover.classList.toggle('hidden'); postMenu.setAttribute('aria-expanded', String(!hidden)); });
-document.getElementById('post-browser-close')?.addEventListener('click', closePostBrowser);
+postMenu?.addEventListener('click', event => {
+  event.stopPropagation();
+  const isOpen = !postFilterPopover?.classList.contains('hidden');
+  setPostFilterPopoverOpen(!isOpen);
+});
+document.addEventListener('click', event => {
+  if (!postFilterPopover || postFilterPopover.classList.contains('hidden')) return;
+  if (!event.target.closest('.post-filter-wrap')) {
+    setPostFilterPopoverOpen(false);
+  }
+});
+document.getElementById('post-browser-close')?.addEventListener('click', () => closePostBrowser());
 document.getElementById('post-prev')?.addEventListener('click', () => movePost(-1));
 document.getElementById('post-next')?.addEventListener('click', () => movePost(1));
+
 async function updatePostLike(event) {
   const photo = postPhotos[postIndex];
   const checked = event.currentTarget.checked;
@@ -1899,22 +2616,53 @@ async function updatePostLike(event) {
     controls.forEach(control => { control.checked = !checked; });
     return;
   }
-  if (!currentUser) {
-    controls.forEach(control => { control.checked = false; });
-    openAuthModal('login');
-    return;
-  }
+
   postLikeUpdateInFlight = true;
-  controls.forEach(control => { control.checked = checked; });
-  const { error } = await supabase.rpc('set_submission_like', {
-    p_submission_id: photo.id,
-    p_liked: checked
-  });
-  if (error) {
+  try {
+    const { data: authData, error: authErr } = await supabase.auth.getUser();
+    const user = authData?.user;
+    if (authErr || !user) {
+      controls.forEach(control => { control.checked = false; });
+      showToast('Please log in to like photos.', true);
+      openAuthModal('login');
+      return;
+    }
+
+    // Optimistic UI update
+    controls.forEach(control => { control.checked = checked; });
+
+    let dbErr = null;
+    if (checked) {
+      const { error } = await supabase
+        .from('likes')
+        .insert({ photo_id: photo.id, user_id: user.id });
+      if (error && error.code !== '23505') dbErr = error;
+    } else {
+      const { error } = await supabase
+        .from('likes')
+        .delete()
+        .eq('photo_id', photo.id)
+        .eq('user_id', user.id);
+      if (error) dbErr = error;
+    }
+
+    if (dbErr) {
+      // Rollback optimistic checkbox
+      controls.forEach(control => { control.checked = !checked; });
+      const isRls = dbErr.code === '42501' || /row-level security/i.test(dbErr.message || '');
+      showToast(
+        isRls
+          ? 'Permission denied by database policy. Please sign in again.'
+          : `Could not update like: ${dbErr.message || 'database request failed.'}`,
+        true
+      );
+    }
+  } catch (err) {
     controls.forEach(control => { control.checked = !checked; });
-    showToast(`Could not update like: ${error.message || 'database request failed.'}`, true);
+    showToast(`Could not update like: ${err.message || 'unexpected error.'}`, true);
+  } finally {
+    postLikeUpdateInFlight = false;
   }
-  postLikeUpdateInFlight = false;
 }
 postLike?.addEventListener('change', updatePostLike);
 postLikeMobile?.addEventListener('change', updatePostLike);
@@ -1938,23 +2686,299 @@ function bindPostSwipe(element) {
   element?.addEventListener('pointercancel', () => { postGesture = null; });
 }
 bindPostSwipe(postMedia);
-bindPostSwipe(postDrawer);
+
+function bindMobileDrawerDrag() {
+  if (!postDrawer) return;
+  let dragState = null;
+
+  postDrawer.addEventListener('pointerdown', event => {
+    if (!window.matchMedia('(max-width: 599px)').matches) return;
+    if (event.target.closest('button:not(#post-drawer-grab), input, a')) return;
+    const expanded = postDrawer.classList.contains('is-expanded');
+    if (expanded && postDrawer.scrollTop > 0 && !event.target.closest('#post-drawer-grab')) return;
+    const collapsedOffset = Math.max(0, postDrawer.offsetHeight - 70);
+    dragState = {
+      startY: event.clientY,
+      startX: event.clientX,
+      baseOffset: expanded ? 0 : collapsedOffset,
+      maxOffset: collapsedOffset,
+      moved: false
+    };
+  });
+
+  postDrawer.addEventListener('pointermove', event => {
+    if (!dragState) return;
+    const dy = event.clientY - dragState.startY;
+    const dx = event.clientX - dragState.startX;
+    if (!dragState.moved && Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+    if (Math.abs(dx) > Math.abs(dy) && !dragState.moved) {
+      // Let horizontal swipe propagate cleanly
+      return;
+    }
+    dragState.moved = true;
+    postDrawer.classList.add('is-dragging');
+    const nextOffset = Math.min(dragState.maxOffset, Math.max(0, dragState.baseOffset + dy));
+    postDrawer.style.transform = `translateY(${nextOffset}px)`;
+  });
+
+  const endDrag = event => {
+    if (!dragState) return;
+    const dy = event.clientY - dragState.startY;
+    const dx = event.clientX - dragState.startX;
+    postDrawer.classList.remove('is-dragging');
+    postDrawer.style.transform = '';
+    if (dragState.moved) {
+      if (dy < -36) setPostDrawerExpanded(true);
+      else if (dy > 36) setPostDrawerExpanded(false);
+    } else if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) {
+      movePost(dx < 0 ? 1 : -1);
+    }
+    dragState = null;
+  };
+
+  postDrawer.addEventListener('pointerup', endDrag);
+  postDrawer.addEventListener('pointercancel', () => {
+    dragState = null;
+    postDrawer.classList.remove('is-dragging');
+    postDrawer.style.transform = '';
+  });
+  postDrawerGrab?.addEventListener('click', () => {
+    if (!window.matchMedia('(max-width: 599px)').matches) return;
+    setPostDrawerExpanded(!postDrawer.classList.contains('is-expanded'));
+  });
+}
+bindMobileDrawerDrag();
+
 window.addEventListener('keydown', event => {
-  if (!postBrowser?.classList.contains('hidden')) { if (event.key === 'ArrowLeft') movePost(-1); if (event.key === 'ArrowRight') movePost(1); if (event.key === 'Escape') closePostBrowser(); }
-  else if (document.activeElement === coverflowStage) { if (event.key === 'ArrowLeft') setShowcaseIndex(showcaseIndex - 1); if (event.key === 'ArrowRight') setShowcaseIndex(showcaseIndex + 1); }
+  if (!postBrowser?.classList.contains('hidden')) {
+    if (event.key === 'ArrowLeft') movePost(-1);
+    if (event.key === 'ArrowRight') movePost(1);
+    if (event.key === 'Escape') {
+      if (postFilterPopover && !postFilterPopover.classList.contains('hidden')) {
+        setPostFilterPopoverOpen(false);
+      } else {
+        closePostBrowser();
+      }
+    }
+  } else if (document.activeElement === coverflowStage) {
+    if (event.key === 'ArrowLeft') setShowcaseIndex(showcaseIndex - 1);
+    if (event.key === 'ArrowRight') setShowcaseIndex(showcaseIndex + 1);
+  }
 });
 window.addEventListener('resize', () => {
   renderCoverflow();
+  if (!dashboardView?.classList.contains('hidden')) requestAnimationFrame(fitPreviewImage);
   if (!postBrowser?.classList.contains('hidden')) requestAnimationFrame(fitPostImage);
 });
 
 /* ==========================================================================
    ADMIN DASHBOARD
    ========================================================================== */
+let adminSnapshot = { profiles: [], submissions: [], resetCount: 0, bannedCount: 0 };
+
+function updateAdminNotifBadge() {
+  if (!adminNotifBadge) return;
+  const missingBackups = adminSnapshot.submissions.filter(s => !s.image_path).length;
+  const total = (adminSnapshot.resetCount || 0) + (missingBackups > 0 ? 1 : 0);
+  adminNotifBadge.textContent = String(total);
+  adminNotifBadge.classList.toggle('hidden', total === 0);
+}
+
+async function renderAdminSystemAlerts() {
+  if (!adminSystemAlerts) return;
+  adminSystemAlerts.innerHTML = '<p class="admin-reset-heading">System Alerts</p>';
+
+  const alerts = [];
+  const totalSubs = adminSnapshot.submissions.length;
+  const missingBackups = adminSnapshot.submissions.filter(s => !s.image_path).length;
+  const cloudinaryConfigured = Boolean(CLOUDINARY_CLOUD_NAME && CLOUDINARY_CLOUD_NAME !== 'YOUR_CLOUDINARY_CLOUD_NAME');
+
+  alerts.push({
+    level: cloudinaryConfigured ? 'is-ok' : 'is-warn',
+    title: cloudinaryConfigured ? 'Cloudinary Upload Pipeline Active' : 'Cloudinary Cloud Name Missing',
+    detail: cloudinaryConfigured
+      ? `Cloud "${CLOUDINARY_CLOUD_NAME}" using preset "${CLOUDINARY_UPLOAD_PRESET}" with f_auto/q_auto CDN delivery.`
+      : 'Set VITE_CLOUDINARY_CLOUD_NAME in your environment before deploying.'
+  });
+
+  if (missingBackups > 0) {
+    alerts.push({
+      level: 'is-warn',
+      title: `${missingBackups} Submission${missingBackups === 1 ? '' : 's'} Without Supabase Backup`,
+      detail: `${totalSubs - missingBackups} of ${totalSubs} submissions have a synced backup path in Supabase Storage.`
+    });
+  } else if (totalSubs > 0) {
+    alerts.push({
+      level: 'is-ok',
+      title: 'Dual-Storage Backup Sync Healthy',
+      detail: `All ${totalSubs} submissions are synced between Cloudinary and Supabase Storage.`
+    });
+  }
+
+  try {
+    const { count } = await supabase.from('banned_ips').select('id', { count: 'exact', head: true });
+    adminSnapshot.bannedCount = count || 0;
+    if (adminSnapshot.bannedCount > 0) {
+      alerts.push({
+        level: 'is-warn',
+        title: `${adminSnapshot.bannedCount} IP Address${adminSnapshot.bannedCount === 1 ? '' : 'es'} Currently Banned`,
+        detail: 'Manage blocked IPs under the Admin Abuse tab.'
+      });
+    }
+  } catch {}
+
+  if ((adminSnapshot.resetCount || 0) > 0) {
+    alerts.push({
+      level: 'is-warn',
+      title: `${adminSnapshot.resetCount} Pending Password Reset Request${adminSnapshot.resetCount === 1 ? '' : 's'}`,
+      detail: 'Review and copy recovery links or dismiss completed requests below.'
+    });
+  }
+
+  for (const alert of alerts) {
+    const card = document.createElement('div');
+    card.className = `admin-alert-card ${alert.level}`;
+    const title = document.createElement('span');
+    title.className = 'admin-alert-title';
+    title.textContent = alert.title;
+    const detail = document.createElement('span');
+    detail.className = 'admin-alert-detail';
+    detail.textContent = alert.detail;
+    card.append(title, detail);
+    adminSystemAlerts.appendChild(card);
+  }
+  updateAdminNotifBadge();
+}
+
+function formatBytes(bytes) {
+  const num = Number(bytes) || 0;
+  if (num < 1024) return `${num} B`;
+  if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+  if (num < 1024 * 1024 * 1024) return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(num / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+async function loadAdminStorageReport() {
+  if (!adminStorageReport) return;
+  adminStorageReport.innerHTML = createLoaderMarkup();
+
+  try {
+    let report = null;
+    let rpcMissing = false;
+    const { data, error } = await supabase.rpc('get_admin_storage_report');
+    if (!error && data) {
+      report = data;
+    } else {
+      rpcMissing = true;
+      const [{ data: subs }, { data: profs }, { count: likesCount }] = await Promise.all([
+        supabase.from('submissions').select('id,image_url,image_path,cloudinary_public_id,image_layout,is_color_graded'),
+        supabase.from('profiles').select('id,avatar_url,cloudinary_public_id'),
+        supabase.from('likes').select('id', { count: 'exact', head: true })
+      ]);
+      const sList = subs || [];
+      const pList = profs || [];
+      report = {
+        buckets: [],
+        orphaned_backups: { count: 0, total_bytes: 0 },
+        submissions: {
+          total_submissions: sList.length,
+          with_cloudinary: sList.filter(s => s.cloudinary_public_id || (s.image_url || '').includes('res.cloudinary.com')).length,
+          with_backup: sList.filter(s => !!s.image_path).length,
+          missing_backup: sList.filter(s => !s.image_path).length,
+          landscape_count: sList.filter(s => s.image_layout === 'landscape').length,
+          portrait_count: sList.filter(s => s.image_layout !== 'landscape').length,
+          color_graded_count: sList.filter(s => s.is_color_graded).length,
+          total_likes: likesCount || 0
+        },
+        profiles: {
+          total_users: pList.length,
+          users_with_avatar: pList.filter(p => !!p.avatar_url).length,
+          cloudinary_avatars: pList.filter(p => p.cloudinary_public_id || (p.avatar_url || '').includes('res.cloudinary.com')).length
+        }
+      };
+    }
+
+    adminStorageReport.innerHTML = '';
+    const grid = document.createElement('div');
+    grid.className = 'admin-storage-grid';
+
+    // 1. Supabase Storage Card
+    const supaCard = document.createElement('section');
+    supaCard.className = 'admin-storage-card';
+    const totalSupaBytes = (report.buckets || []).reduce((sum, b) => sum + (Number(b.total_bytes) || 0), 0);
+    const totalSupaFiles = (report.buckets || []).reduce((sum, b) => sum + (Number(b.file_count) || 0), 0);
+    const supaQuotaBytes = 1024 * 1024 * 1024; // 1 GB Free-tier reference
+    const supaPct = Math.min(100, Math.round((totalSupaBytes / supaQuotaBytes) * 1000) / 10);
+
+    supaCard.innerHTML = `
+      <div class="admin-storage-card-head">
+        <h2 class="admin-storage-card-title">Supabase Storage</h2>
+        <span class="admin-storage-pill">${rpcMissing ? 'Fallback View' : `${formatBytes(totalSupaBytes)} / 1 GB`}</span>
+      </div>
+      <div class="admin-storage-meter" aria-label="Supabase storage usage">
+        <div class="admin-storage-meter-fill" style="width: ${supaPct}%"></div>
+      </div>
+    `;
+    const supaRows = document.createElement('div');
+    supaRows.className = 'admin-storage-rows';
+    if (report.buckets?.length) {
+      for (const b of report.buckets) {
+        const row = document.createElement('div');
+        row.className = 'admin-storage-row';
+        row.innerHTML = `<span>${b.name} (${b.public ? 'public' : 'private'})</span><strong>${b.file_count} files &middot; ${formatBytes(b.total_bytes)}</strong>`;
+        supaRows.appendChild(row);
+      }
+      const orphanRow = document.createElement('div');
+      orphanRow.className = 'admin-storage-row';
+      orphanRow.innerHTML = `<span>Orphaned backups</span><strong>${report.orphaned_backups?.count || 0} (${formatBytes(report.orphaned_backups?.total_bytes || 0)})</strong>`;
+      supaRows.appendChild(orphanRow);
+    } else {
+      const note = document.createElement('p');
+      note.className = 'admin-storage-note';
+      note.textContent = 'Run the latest SQL migration (get_admin_storage_report & submission-backups) in Supabase to inspect per-bucket byte totals.';
+      supaRows.appendChild(note);
+    }
+    const syncRow = document.createElement('div');
+    syncRow.className = 'admin-storage-row';
+    syncRow.innerHTML = `<span>Total objects / Backed-up entries</span><strong>${totalSupaFiles} objs &middot; ${report.submissions?.with_backup || 0}/${report.submissions?.total_submissions || 0} synced</strong>`;
+    supaRows.appendChild(syncRow);
+    supaCard.appendChild(supaRows);
+
+    // 2. Cloudinary Card
+    const cloudCard = document.createElement('section');
+    cloudCard.className = 'admin-storage-card';
+    const totalCloudAssets = (report.submissions?.with_cloudinary || 0) + (report.profiles?.cloudinary_avatars || 0);
+    cloudCard.innerHTML = `
+      <div class="admin-storage-card-head">
+        <h2 class="admin-storage-card-title">Cloudinary CDN</h2>
+        <span class="admin-storage-pill">${totalCloudAssets} tracked assets</span>
+      </div>
+      <div class="admin-storage-rows">
+        <div class="admin-storage-row"><span>Cloud / Upload Preset</span><strong>${CLOUDINARY_CLOUD_NAME || 'Unset'} / ${CLOUDINARY_UPLOAD_PRESET}</strong></div>
+        <div class="admin-storage-row"><span>Submission assets</span><strong>${report.submissions?.with_cloudinary || 0} / ${report.submissions?.total_submissions || 0}</strong></div>
+        <div class="admin-storage-row"><span>Profile avatars</span><strong>${report.profiles?.cloudinary_avatars || 0} / ${report.profiles?.total_users || 0}</strong></div>
+        <div class="admin-storage-row"><span>Orientation split (P / L)</span><strong>${report.submissions?.portrait_count || 0} / ${report.submissions?.landscape_count || 0}</strong></div>
+        <div class="admin-storage-row"><span>Colour graded / Total likes</span><strong>${report.submissions?.color_graded_count || 0} / ${report.submissions?.total_likes || 0}</strong></div>
+      </div>
+      <p class="admin-storage-note">Live Cloudinary credit/bandwidth usage requires server-side API secret credentials; asset counts above reflect verified database records.</p>
+      <a class="admin-storage-link" href="https://console.cloudinary.com/" target="_blank" rel="noopener noreferrer">Open Cloudinary Console &rarr;</a>
+    `;
+
+    grid.append(supaCard, cloudCard);
+    adminStorageReport.appendChild(grid);
+  } catch (err) {
+    adminStorageReport.innerHTML = `<p class="admin-loading">Could not load storage report: ${err.message}</p>`;
+  }
+}
+
 async function loadAdminResetRequests() {
   if (!adminResetRequests) return;
   adminResetRequests.innerHTML = '';
-  adminResetRequests.classList.add('hidden');
+
+  const heading = document.createElement('p');
+  heading.className = 'admin-reset-heading';
+  heading.textContent = 'Password Reset Requests';
+  adminResetRequests.appendChild(heading);
 
   try {
     const { data, error } = await supabase
@@ -1962,12 +2986,18 @@ async function loadAdminResetRequests() {
       .select('id, username, user_email, has_real_email, reset_link, created_at')
       .order('created_at', { ascending: false });
 
-    if (error || !data || data.length === 0) return;
+    if (error || !data || data.length === 0) {
+      adminSnapshot.resetCount = 0;
+      const empty = document.createElement('p');
+      empty.className = 'admin-banned-empty';
+      empty.textContent = 'No pending password reset requests.';
+      adminResetRequests.appendChild(empty);
+      updateAdminNotifBadge();
+      return;
+    }
 
-    const heading = document.createElement('p');
-    heading.className = 'admin-reset-heading';
-    heading.textContent = 'Password Reset Requests';
-    adminResetRequests.appendChild(heading);
+    adminSnapshot.resetCount = data.length;
+    updateAdminNotifBadge();
 
     for (const req of data) {
       const card = document.createElement('div');
@@ -2023,10 +3053,14 @@ async function loadAdminResetRequests() {
           return;
         }
         card.remove();
-        if (adminResetRequests.querySelectorAll('.admin-reset-card').length === 0) {
-          adminResetRequests.innerHTML = '';
-          adminResetRequests.classList.add('hidden');
+        adminSnapshot.resetCount = adminResetRequests.querySelectorAll('.admin-reset-card').length;
+        if (adminSnapshot.resetCount === 0) {
+          const empty = document.createElement('p');
+          empty.className = 'admin-banned-empty';
+          empty.textContent = 'No pending password reset requests.';
+          adminResetRequests.appendChild(empty);
         }
+        renderAdminSystemAlerts();
       });
       actions.appendChild(dismissBtn);
 
@@ -2034,50 +3068,45 @@ async function loadAdminResetRequests() {
       card.appendChild(actions);
       adminResetRequests.appendChild(card);
     }
-
-    adminResetRequests.classList.remove('hidden');
   } catch {}
 }
 
-function openJudgingLightbox(submission) {
-  const decoded = decodeSubmissionMeta(submission.description, submission.title);
-  lightboxTitle.textContent = decoded.title || submission.category || 'Photo';
-  const category = document.getElementById('lightbox-category');
-  category.textContent = submission.category || 'Photo';
-  lightboxEdited.classList.toggle('hidden', !submission.is_color_graded);
-  lightboxDesc.textContent = decoded.description || '';
-  lightboxDesc.classList.toggle('hidden', !decoded.description);
-  lightboxImg.alt = decoded.title || submission.category || 'Contest photo';
-  lightboxImg.classList.toggle('is-landscape', submission.image_layout === 'landscape');
-  applyProgressiveImage(lightboxImg, lightboxStage, submission.image_url, { variant: 'full', eager: true });
-  judgingLightbox.classList.remove('hidden');
-}
-function closeJudgingLightbox() { judgingLightbox?.classList.add('hidden'); }
-document.getElementById('lightbox-close-btn')?.addEventListener('click', closeJudgingLightbox);
-judgingLightbox?.addEventListener('click', event => { if (event.target === judgingLightbox) closeJudgingLightbox(); });
-window.addEventListener('keydown', event => { if (event.key === 'Escape' && !judgingLightbox?.classList.contains('hidden')) closeJudgingLightbox(); });
-
 async function loadAdminData() {
-  loadAdminResetRequests();
   adminSubmissionsGrid.innerHTML = createLoaderMarkup();
 
   try {
-    // Fetch all submissions joined with profiles
-    const { data, error } = await supabase
-      .from('submissions')
-      .select(`
-        id, user_id, slot, image_url, image_path, cloudinary_public_id, category, is_color_graded, image_layout, title, description, created_at,
-        profiles ( username, email, ip_address, avatar_url )
-      `)
-      .order('created_at', { ascending: false });
+    const [{ data, error }, { data: registeredProfiles, error: profileError }] = await Promise.all([
+      supabase
+        .from('submissions')
+        .select(`
+          id, user_id, slot, image_url, image_path, cloudinary_public_id, category, is_color_graded, image_layout, title, description, created_at,
+          profiles ( username, email, ip_address, avatar_url )
+        `)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('profiles')
+        .select('id,username,email,ip_address,avatar_url,created_at')
+        .order('created_at', { ascending: false })
+    ]);
 
     if (error) throw error;
-    const { data: registeredProfiles, error: profileError } = await supabase.from('profiles').select('id,username,email,ip_address,avatar_url,created_at').order('created_at', { ascending: false });
     if (profileError) throw profileError;
+
     const submissions = data || [];
+    const profiles = registeredProfiles || [];
+    adminSnapshot.submissions = submissions;
+    adminSnapshot.profiles = profiles;
+
+    await loadAdminResetRequests();
+    await renderAdminSystemAlerts();
+
     const likeCounts = await fetchLikeCounts(submissions.map(sub => sub.id));
-    // Group by user_id
+
+    // Seed userMap with ALL registered users so users with 0 submissions appear too
     const userMap = {};
+    for (const profile of profiles) {
+      userMap[profile.id] = { profile, photos: [] };
+    }
     for (const sub of submissions) {
       const uid = sub.user_id;
       if (!userMap[uid]) {
@@ -2086,19 +3115,36 @@ async function loadAdminData() {
       userMap[uid].photos.push(sub);
     }
 
-    for (const profile of registeredProfiles || []) if (!userMap[profile.id]) userMap[profile.id] = { profile, photos: [] };
+    const totalUsers = Object.keys(userMap).length;
+    const zeroSubmissionUsers = Object.values(userMap).filter(u => u.photos.length === 0).length;
+    const totalLikes = Object.values(likeCounts).reduce((sum, n) => sum + n, 0);
+
+    if (adminUsersSummary) {
+      adminUsersSummary.innerHTML = `
+        <div class="admin-summary-stat"><span class="admin-summary-val">${totalUsers}</span><span class="admin-summary-label">Registered Users</span></div>
+        <div class="admin-summary-stat"><span class="admin-summary-val">${submissions.length}</span><span class="admin-summary-label">Submissions</span></div>
+        <div class="admin-summary-stat"><span class="admin-summary-val">${zeroSubmissionUsers}</span><span class="admin-summary-label">0 Submissions</span></div>
+        <div class="admin-summary-stat"><span class="admin-summary-val">${totalLikes}</span><span class="admin-summary-label">Total Likes</span></div>
+      `;
+      adminUsersSummary.classList.remove('hidden');
+    }
+
+    // Sort users with submissions first, then 0-submission users
+    const sortedUserIds = Object.keys(userMap).sort((a, b) => {
+      const diff = userMap[b].photos.length - userMap[a].photos.length;
+      if (diff !== 0) return diff;
+      return String(userMap[a].profile?.username || '').localeCompare(String(userMap[b].profile?.username || ''));
+    });
 
     adminSubmissionsGrid.innerHTML = '';
-    for (const uid of Object.keys(userMap)) {
+    for (const uid of sortedUserIds) {
       const { profile, photos } = userMap[uid];
       const card = document.createElement('div');
       card.className = 'admin-user-card';
 
-      // --- Profile row (avatar left, info right) ---
       const profileRow = document.createElement('div');
       profileRow.className = 'admin-profile-row';
 
-      // Avatar
       const avatarWrap = document.createElement('div');
       avatarWrap.className = 'admin-avatar-wrap';
       if (profile?.avatar_url) {
@@ -2106,7 +3152,6 @@ async function loadAdminData() {
         img.className = 'admin-avatar-img';
         applyProgressiveImage(img, avatarWrap, profile.avatar_url, { variant: 'thumb' });
         img.alt = profile?.username || '';
-        img.loading = 'lazy';
         avatarWrap.appendChild(img);
       } else {
         const initial = document.createElement('span');
@@ -2115,7 +3160,6 @@ async function loadAdminData() {
         avatarWrap.appendChild(initial);
       }
 
-      // Info column
       const infoCol = document.createElement('div');
       infoCol.className = 'admin-user-info-col';
 
@@ -2156,7 +3200,6 @@ async function loadAdminData() {
       profileRow.appendChild(avatarWrap);
       profileRow.appendChild(infoCol);
 
-      // --- Photos row ---
       const photosRow = document.createElement('div');
       photosRow.className = 'admin-photos-row';
 
@@ -2165,12 +3208,14 @@ async function loadAdminData() {
         item.className = 'admin-photo-item';
         const decoded = decodeSubmissionMeta(sub.description, sub.title);
         const thumb = document.createElement('img');
-        thumb.className = 'admin-photo-thumb';
+        thumb.className = `admin-photo-thumb${sub.image_layout === 'landscape' ? ' is-landscape' : ''}`;
         applyProgressiveImage(thumb, item, sub.image_url, { variant: 'thumb' });
-        thumb.alt = sub.category;
-        thumb.loading = 'lazy';
-        thumb.decoding = 'async';
-        thumb.addEventListener('click', () => openPostBrowser(photos, photos.indexOf(sub)));
+        thumb.alt = decoded.title || sub.category;
+        // Photo reviewing shortcut: jump directly to this photo in the main browsing view
+        thumb.addEventListener('click', () => {
+          const idxInAll = submissions.findIndex(s => s.id === sub.id);
+          openPostBrowser(submissions, idxInAll >= 0 ? idxInAll : 0);
+        });
 
         const label = document.createElement('span');
         label.className = 'admin-photo-label';
@@ -2201,20 +3246,31 @@ async function loadAdminData() {
 
       card.appendChild(profileRow);
       if (photos.length) card.appendChild(photosRow);
-      else { const empty = document.createElement('p'); empty.className = 'admin-no-submissions'; empty.textContent = 'No submissions yet'; card.appendChild(empty); }
+      else {
+        const empty = document.createElement('p');
+        empty.className = 'admin-no-submissions';
+        empty.textContent = 'No submissions yet';
+        card.appendChild(empty);
+      }
       adminSubmissionsGrid.appendChild(card);
     }
 
-    // Delete button listeners
+    // Delete button listeners (syncs Supabase DB row + Storage backup)
     adminSubmissionsGrid.querySelectorAll('.admin-delete-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
-        const id   = btn.dataset.id;
-        if (!confirm('Delete this submission?')) return;
+        const id = btn.dataset.id;
+        const backupPath = btn.dataset.path;
+        if (!confirm('Delete this submission and its backup file?')) return;
         btn.disabled = true;
         try {
           const { error: delErr } = await supabase.from('submissions').delete().eq('id', id);
           if (delErr) throw delErr;
+          if (backupPath) await removeSubmissionBackup(backupPath).catch(() => {});
           btn.closest('.admin-photo-item').remove();
+          adminSnapshot.submissions = adminSnapshot.submissions.filter(s => s.id !== id);
+          showcaseLoaded = false;
+          initMainPhotoGallery();
+          renderAdminSystemAlerts();
           showToast('Submission deleted.');
         } catch (err) {
           showToast('Delete failed: ' + err.message, true);
@@ -2299,47 +3355,68 @@ async function loadBannedList() {
   await renderUnbannedLog();
 }
 
+function normalizeIpValue(raw) {
+  return String(raw || '').replace(/^ip:\s*/i, '').trim();
+}
+
+function setBanOverlayState(isBanned) {
+  const existing = document.getElementById('ban-overlay');
+  const main = document.querySelector('main');
+  const header = document.querySelector('header');
+  if (isBanned) {
+    if (!existing) {
+      const overlay = document.createElement('div');
+      overlay.id = 'ban-overlay';
+      overlay.className = 'ban-overlay';
+      overlay.innerHTML = `
+        <div class="ban-overlay-card">
+          <span class="ban-overlay-icon">!</span>
+          <h2 class="ban-overlay-title">Access Restricted</h2>
+          <p class="ban-overlay-msg">Your IP address has been banned from this website.</p>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+    }
+    document.body.style.overflow = 'hidden';
+    [main, header].forEach(el => {
+      if (!el) return;
+      el.style.filter = 'blur(8px)';
+      el.style.pointerEvents = 'none';
+      el.style.userSelect = 'none';
+    });
+  } else {
+    existing?.remove();
+    document.body.style.overflow = '';
+    [main, header].forEach(el => {
+      if (!el) return;
+      el.style.filter = '';
+      el.style.pointerEvents = '';
+      el.style.userSelect = '';
+    });
+  }
+}
+
 async function checkBanStatus() {
   try {
-    const res  = await fetch('https://api.ipify.org?format=json');
-    const data = await res.json();
-    const myIp = data.ip;
-    if (!myIp) return;
+    const clientIps = await fetchClientIps();
+    const candidates = [...new Set([
+      ...clientIps,
+      currentProfile?.ip_address
+    ].filter(Boolean))];
+    if (!candidates.length) return;
 
-    const { data: banRow } = await supabase
+    const { data: banRows, error } = await supabase
       .from('banned_ips')
       .select('ip_address')
-      .eq('ip_address', myIp)
-      .maybeSingle();
+      .in('ip_address', candidates);
 
-    if (banRow) {
-      // Show ban overlay and lock all content
-      if (!document.getElementById('ban-overlay')) {
-        const overlay = document.createElement('div');
-        overlay.id = 'ban-overlay';
-        overlay.className = 'ban-overlay';
-        overlay.innerHTML = `
-          <div class="ban-overlay-card">
-            <span class="ban-overlay-icon">!</span>
-            <h2 class="ban-overlay-title">Access Restricted</h2>
-            <p class="ban-overlay-msg">Your IP address has been banned from this website.</p>
-          </div>
-        `;
-        document.body.appendChild(overlay);
-        document.body.style.overflow = 'hidden';
-        const main = document.querySelector('main');
-        if (main) {
-          main.style.filter = 'blur(8px)';
-          main.style.pointerEvents = 'none';
-          main.style.userSelect = 'none';
-        }
-      }
-    }
+    if (error) return;
+    setBanOverlayState((banRows || []).length > 0);
   } catch {}
 }
 
 btnBanIp?.addEventListener('click', async () => {
-  const ip = banIpInput?.value.trim();
+  const ip = normalizeIpValue(banIpInput?.value);
   if (!ip) { showToast('Please enter an IP to ban.', true); return; }
 
   btnBanIp.disabled = true;
@@ -2363,12 +3440,15 @@ btnBanIp?.addEventListener('click', async () => {
   }
 
   banIpInput.value = '';
-  await renderBannedList();
+  showcaseLoaded = false;
+  showcaseCategoryCache.clear();
+  postPublicPhotoCache.clear();
+  await Promise.all([renderBannedList(), initMainPhotoGallery(), checkBanStatus()]);
   showToast(`Banned IP: ${ip}`);
 });
 
 btnUnbanIp?.addEventListener('click', async () => {
-  const ip = unbanIpInput?.value.trim();
+  const ip = normalizeIpValue(unbanIpInput?.value);
   if (!ip) { showToast('Please enter an IP to unban.', true); return; }
 
   btnUnbanIp.disabled = true;
@@ -2395,8 +3475,10 @@ btnUnbanIp?.addEventListener('click', async () => {
   } catch {}
 
   unbanIpInput.value = '';
-  await renderBannedList();
-  await renderUnbannedLog();
+  showcaseLoaded = false;
+  showcaseCategoryCache.clear();
+  postPublicPhotoCache.clear();
+  await Promise.all([renderBannedList(), renderUnbannedLog(), initMainPhotoGallery(), checkBanStatus()]);
   showToast(`Unbanned IP: ${ip}`);
 });
 
@@ -2415,7 +3497,7 @@ supabase.auth.onAuthStateChange((event, session) => {
 
   // Handle password recovery event
   if (event === 'PASSWORD_RECOVERY') {
-    showView('reset');
+    showView('reset', { historyMode: 'replace' });
   }
 });
 
@@ -2457,8 +3539,87 @@ function initMobileTapAnimations() {
 }
 
 /* ==========================================================================
+   POPSTATE HANDLER & DEEP-LINK ROUTER BOOT
+   ========================================================================== */
+async function applyHistoryState(rawState) {
+  const state = rawState && typeof rawState === 'object' ? rawState : parseLocationToRoute();
+  isRestoringHistory = true;
+  try {
+    sizeErrorModal?.classList.add('hidden');
+
+    const targetCategory = state.showcaseCategory || state.category || 'All';
+    if (targetCategory !== showcaseCategoryFilter) {
+      await applyCoverflowCategoryFilter(targetCategory, {
+        skipHistory: true,
+        preserveIndex: typeof state.showcaseIndex === 'number' ? state.showcaseIndex : 0
+      });
+    } else if (typeof state.showcaseIndex === 'number' && state.showcaseIndex !== showcaseIndex) {
+      setShowcaseIndex(state.showcaseIndex, { skipHistory: true });
+    }
+
+    if (state.view === 'browse') {
+      postOrigin = state.postOrigin || 'home';
+      postOriginScroll = typeof state.postOriginScroll === 'number' ? state.postOriginScroll : 0;
+      browseHistoryDepth = state._canPopBack ? 1 : 0;
+
+      const targetPhotoId = state.postPhotoId || state.photoId || null;
+      const targetPostCategory = state.postCategory || 'All';
+      const currentPostId = postPhotos[postIndex]?.id || null;
+      const browserAlreadyOpen = !postBrowser?.classList.contains('hidden');
+
+      if (browserAlreadyOpen && String(currentPostId) === String(targetPhotoId) && postCategoryFilter === targetPostCategory) {
+        setPostFilterPopoverOpen(Boolean(state.postFilterOpen), { skipHistory: true });
+        postFilterHistoryOpen = Boolean(state.postFilterOpen);
+      } else if (targetPhotoId) {
+        await openPostById(targetPhotoId, {
+          category: targetPostCategory,
+          skipHistory: true,
+          origin: postOrigin,
+          originScroll: postOriginScroll
+        });
+        setPostFilterPopoverOpen(Boolean(state.postFilterOpen), { skipHistory: true });
+        postFilterHistoryOpen = Boolean(state.postFilterOpen);
+      } else {
+        showView(postOrigin, { historyMode: 'skip', instantScroll: true, restoreScrollY: postOriginScroll });
+      }
+    } else {
+      browseHistoryDepth = 0;
+      postFilterHistoryOpen = false;
+      postFilterPopover?.classList.add('hidden');
+      postMenu?.setAttribute('aria-expanded', 'false');
+
+      const targetView = state.view || 'home';
+      showView(targetView, {
+        historyMode: 'skip',
+        instantScroll: true,
+        restoreScrollY: typeof state.scrollY === 'number' ? state.scrollY : null,
+        adminTab: state.adminTab || 'participants'
+      });
+    }
+
+    if (state.authModal) {
+      authHistoryDepth = state._canPopBack ? (state.authModal === 'forgot' ? 2 : 1) : 0;
+      openAuthModal(state.authModal, { historyMode: 'skip' });
+    } else {
+      authHistoryDepth = 0;
+      if (!authModal.classList.contains('hidden')) {
+        closeAuthModal({ skipHistory: true });
+      }
+    }
+  } finally {
+    isRestoringHistory = false;
+  }
+}
+
+window.addEventListener('popstate', event => {
+  applyHistoryState(event.state);
+});
+
+/* ==========================================================================
    BOOT
    ========================================================================== */
+const initialRoute = parseLocationToRoute();
+
 initHeroRotator();
 initHeroScrollObserver();
 initSubmissionClock();
@@ -2467,17 +3628,51 @@ initNavIndicator();
 initRulesScrollSpy();
 initGuidelinesDropdown();
 initMobileTapAnimations();
-initMainPhotoGallery();
-checkResetPasswordHash();
 
-supabase.auth.getSession().then(({ data: { session } }) => {
+if (initialRoute.view === 'reset') {
+  checkResetPasswordHash();
+} else if (initialRoute.view === 'gallery' || initialRoute.view === 'about' || initialRoute.view === 'rules') {
+  showView(initialRoute.view, { historyMode: 'skip', instantScroll: true });
+} else if (initialRoute.view === 'dashboard' || initialRoute.view === 'admin') {
+  pendingProtectedRoute = { view: initialRoute.view, adminTab: initialRoute.adminTab };
+  showView('home', { historyMode: 'skip', instantScroll: true });
+} else {
+  activeView = 'home';
+  activeHomeSection = 'home';
+}
+
+if (initialRoute.authModal) {
+  openAuthModal(initialRoute.authModal, { historyMode: 'skip' });
+}
+
+if (initialRoute.view !== 'reset') {
+  commitHistory('replace', {
+    view: initialRoute.view === 'dashboard' || initialRoute.view === 'admin' ? 'home' : initialRoute.view,
+    homeSection: (initialRoute.view === 'gallery' || initialRoute.view === 'about' || initialRoute.view === 'rules') ? initialRoute.view : 'home',
+    adminTab: initialRoute.adminTab,
+    showcaseCategory: initialRoute.category,
+    postPhotoId: initialRoute.photoId,
+    postCategory: initialRoute.postCategory,
+    authModal: initialRoute.authModal
+  });
+}
+
+initMainPhotoGallery(initialRoute.category, initialRoute.photoId, initialRoute.postCategory);
+
+supabase.auth.getSession().then(async ({ data: { session } }) => {
+  authSessionResolved = true;
   if (session?.user) {
-    loadUserProfile(session.user);
-    // If page loads on hash reset, don't auto-redirect to dashboard
-    if (!window.location.hash.includes('type=recovery') && !window.location.hash.includes('type=password_reset')) {
-      // Don't auto-show dashboard on boot Ã¢â‚¬â€ let user navigate
+    await loadUserProfile(session.user);
+    if (pendingProtectedRoute && !hasRecoveryHash()) {
+      const target = pendingProtectedRoute;
+      pendingProtectedRoute = null;
+      showView(target.view, { historyMode: 'replace', instantScroll: true, adminTab: target.adminTab });
     }
   } else {
-    loadUserProfile(null);
+    await loadUserProfile(null);
+    if (pendingProtectedRoute && !hasRecoveryHash()) {
+      pendingProtectedRoute = null;
+      openAuthModal('login', { historyMode: 'replace' });
+    }
   }
 });

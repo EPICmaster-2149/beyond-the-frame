@@ -1,0 +1,21 @@
+{
+  "name": "Beyond The Frame - Photography Contest",
+  "short_name": "Beyond The Frame",
+  "description": "This is a photography contest, we designed it so that you can submit your best photos and through selective voting we will find the best photographer among us :)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000814",
+  "theme_color": "#000814",
+  "icons": [
+    {
+      "src": "/favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
