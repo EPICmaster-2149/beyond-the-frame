@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -135,10 +135,21 @@
         <div class="hero-fixed-layer" id="hero-fixed-layer">
           <div class="hero-center-stack">
             <!-- Rotating 3-slide Hero Text: top line static during iteration, big 2nd line animates -->
-            <div class="hero-rotator" id="hero-rotator" aria-live="polite">
-              <div class="hero-top-line" id="hero-top-line">Welcome to the</div>
+            <div class="hero-rotator is-logo-active" id="hero-rotator" aria-live="polite">
+              <div class="hero-top-line" id="hero-top-line">Welcome to</div>
               <div class="hero-big-stage" id="hero-big-stage">
-                <h1 class="hero-big-slide" data-slide="0" data-top="Welcome to the">CONTEST</h1>
+                <h1 class="hero-big-slide hero-logo-slide" data-slide="0" data-top="Welcome to">
+                  <img
+                    src="/src/assets/logo-hero.png"
+                    alt="Beyond The Frame"
+                    class="hero-logo-img"
+                    width="1241"
+                    height="852"
+                    loading="eager"
+                    fetchpriority="high"
+                    decoding="async"
+                  />
+                </h1>
                 <h1 class="hero-big-slide" data-slide="1" data-top="Show your">Photography</h1>
                 <h1 class="hero-big-slide" data-slide="2" data-top="Show your">Creativity</h1>
               </div>

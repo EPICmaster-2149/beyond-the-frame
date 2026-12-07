@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    BEYOND THE FRAME Ã¢â‚¬â€ MATTE DARK PHOTOGRAPHY THEME
    Gradual Dark Palette: #000814, #070b12, #0b0f16, #001d3d, #003566, #1e293b
    Restrained Accent: #ffc300 (used sparingly), #ffffff / #cbd5e1 / #94a3b8
@@ -366,7 +366,7 @@ html, body {
   line-height: 1.08;
   letter-spacing: -0.02em;
   color: rgba(255, 255, 255, 0.9);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   opacity: 0;
   transform: translateY(24px);
   will-change: transform, opacity;
@@ -389,10 +389,15 @@ html, body {
 .hero-big-stage {
   position: relative;
   width: 100%;
-  min-height: clamp(3.2rem, 11.5vw, 6.8rem);
+  height: clamp(3.2rem, 11.5vw, 6.8rem);
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: height 0.58s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hero-rotator.is-logo-active .hero-big-stage {
+  height: clamp(9rem, 23.35vw, 13.5rem);
 }
 
 .hero-big-slide {
@@ -413,6 +418,24 @@ html, body {
   pointer-events: none;
   transition: transform 0.72s cubic-bezier(0.16, 1, 0.3, 1),
               opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hero-logo-slide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.hero-logo-img {
+  display: block;
+  width: clamp(13rem, 34vw, 19.5rem);
+  max-width: 86vw;
+  height: auto;
+  aspect-ratio: 1241 / 852;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
 }
 
 .hero-big-slide.exit {

@@ -242,6 +242,7 @@ function initHeroRotator() {
   if (bigSlides.length === 0) return;
 
   let currentIdx = 0;
+  heroRotator.classList.toggle('is-logo-active', bigSlides[0].classList.contains('hero-logo-slide'));
 
   // Ensure initial paint registers opacity:0 / translateY before transitioning in
   setTimeout(() => {
@@ -267,6 +268,8 @@ function initHeroRotator() {
     if (heroTopLine && next.dataset.top) {
       heroTopLine.textContent = next.dataset.top;
     }
+
+    heroRotator.classList.toggle('is-logo-active', next.classList.contains('hero-logo-slide'));
 
     prev.classList.remove('active');
     prev.classList.add('exit');
