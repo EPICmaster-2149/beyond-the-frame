@@ -55,12 +55,14 @@ const userAvatarPill    = document.getElementById('user-avatar-pill');
 const userAvatarInitial = document.getElementById('user-avatar-initial');
 const navPfpImg         = document.getElementById('nav-pfp-img');
 
-const heroFixedLayer = document.getElementById('hero-fixed-layer');
-const heroTopLine    = document.getElementById('hero-top-line');
-const heroBigStage   = document.getElementById('hero-big-stage');
-const btnHeroAction  = document.getElementById('btn-hero-action');
-const heroCtaText    = document.getElementById('hero-cta-text');
-const heroRotator    = document.getElementById('hero-rotator');
+const heroFixedLayer   = document.getElementById('hero-fixed-layer');
+const heroTopLine      = document.getElementById('hero-top-line');
+const heroBigStage     = document.getElementById('hero-big-stage');
+const btnHeroAction    = document.getElementById('btn-hero-action');
+const heroCtaText      = document.getElementById('hero-cta-text');
+const heroRotator      = document.getElementById('hero-rotator');
+const heroScrollAction = document.getElementById('hero-scroll-action');
+const btnHeroScroll    = document.getElementById('btn-hero-scroll');
 
 // Dashboard DOM
 const dashProfileHeader  = document.getElementById('dash-profile-header');
@@ -68,6 +70,7 @@ const dashPfpWrap        = document.getElementById('dash-pfp-wrap');
 const dashPfpImg         = document.getElementById('dash-pfp-img');
 const dashPfpPlaceholder = document.getElementById('dash-pfp-placeholder');
 const dashPfpInput       = document.getElementById('dash-pfp-input');
+const dashPfpTooltip     = document.getElementById('dash-pfp-tooltip');
 const dashUsernameDisplay = document.getElementById('dash-username-display');
 const slideNav     = document.getElementById('slide-nav');
 const slidePrev    = document.getElementById('slide-prev');
@@ -89,6 +92,10 @@ const deletePhotoBtn   = document.getElementById('delete-photo-btn');
 const deletePhotoLabel = document.getElementById('delete-photo-label');
 const dashLoading      = document.getElementById('dash-loading');
 const btnDashLogout    = document.getElementById('btn-dash-logout');
+const dashAdminInspectBanner = document.getElementById('dash-admin-inspect-banner');
+const dashAdminInspectText   = document.getElementById('dash-admin-inspect-text');
+const btnDashBackAdmin       = document.getElementById('btn-dash-back-admin');
+const photoEmptyLabel        = photoEmpty?.querySelector('.photo-empty-label');
 
 // Submission Window Clock & Contributors DOM
 const clockDays        = document.getElementById('clock-days');
@@ -124,12 +131,57 @@ const adminUnbannedList      = document.getElementById('admin-unbanned-list');
 const adminProfileEditForm   = document.getElementById('admin-profile-edit-form');
 const adminProfileEditStatus = document.getElementById('admin-profile-edit-status');
 const adminProfileEditSubmit = document.getElementById('admin-profile-edit-submit');
+const adminProfileDeleteBtn  = document.getElementById('admin-profile-delete-btn');
 const adminProfileTarget = document.getElementById('admin-profile-target');
 const adminProfileNewUsername = document.getElementById('admin-profile-new-username');
 const adminProfileNewEmail = document.getElementById('admin-profile-new-email');
+const adminDeleteConfirmModal  = document.getElementById('admin-delete-confirm-modal');
+const adminDeleteConfirmMsg    = document.getElementById('admin-delete-confirm-msg');
+const btnAdminDeleteCancel     = document.getElementById('btn-admin-delete-cancel');
+const btnAdminDeleteConfirm    = document.getElementById('btn-admin-delete-confirm');
 
 // Admin usernames (checked after resolving profile)
-const ADMIN_USERNAMES = new Set(['epicmaster__', 'kimi_admin', 'zenwarrior_admin']);
+const ADMIN_USERNAMES = new Set(['epicmaster__', 'kimi_admin', 'zenwarrior_admin', 'darkknight_admin']);
+let adminInspectProfile = null;
+
+function isAdminInspecting() {
+  return Boolean(
+    adminInspectProfile?.id &&
+    ADMIN_USERNAMES.has((currentProfile?.username || '').toLowerCase())
+  );
+}
+
+function getDashboardTargetUserId() {
+  return isAdminInspecting() ? adminInspectProfile.id : currentUser?.id;
+}
+
+function getDashboardTargetProfile() {
+  return isAdminInspecting() ? adminInspectProfile : currentProfile;
+}
+
+function openAdminInspectDashboard(profile) {
+  if (!profile?.id || !ADMIN_USERNAMES.has((currentProfile?.username || '').toLowerCase())) return;
+  slides = Array.from({ length: SLIDE_COUNT }, () => createEmptySlide());
+  currentSlide = 0;
+  showView('dashboard', {
+    inspectProfile: {
+      id: profile.id,
+      username: profile.username || 'Participant',
+      avatar_url: profile.avatar_url || null
+    }
+  });
+}
+
+async function extractFunctionErrorMessage(error, data, fallback) {
+  if (data?.error) return data.error;
+  if (error?.context && typeof error.context.json === 'function') {
+    try {
+      const ctxBody = await error.context.json();
+      if (ctxBody?.error) return ctxBody.error;
+    } catch {}
+  }
+  return error?.message || fallback;
+}
 
 adminProfileEditForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -138,6 +190,7 @@ adminProfileEditForm?.addEventListener('submit', async (event) => {
     return;
   }
   adminProfileEditSubmit.disabled = true;
+  if (adminProfileDeleteBtn) adminProfileDeleteBtn.disabled = true;
   adminProfileEditSubmit.textContent = 'Saving...';
   adminProfileEditStatus.textContent = '';
   try {
@@ -148,7 +201,9 @@ adminProfileEditForm?.addEventListener('submit', async (event) => {
         email: adminProfileNewEmail.value.trim()
       }
     });
-    if (error || data?.error) throw new Error(data?.error || error.message || 'Could not update account.');
+    if (error || data?.error) {
+      throw new Error(await extractFunctionErrorMessage(error, data, 'Could not update account.'));
+    }
     adminProfileEditStatus.textContent = `Updated ${data.username}.`;
     adminProfileEditForm.reset();
     loadAdminData();
@@ -156,7 +211,99 @@ adminProfileEditForm?.addEventListener('submit', async (event) => {
     adminProfileEditStatus.textContent = error.message || 'Could not update account.';
   } finally {
     adminProfileEditSubmit.disabled = false;
+    if (adminProfileDeleteBtn) adminProfileDeleteBtn.disabled = false;
     adminProfileEditSubmit.textContent = 'Save Account Details';
+  }
+});
+
+let pendingDeleteUsername = '';
+
+function closeAdminDeleteConfirmModal() {
+  pendingDeleteUsername = '';
+  adminDeleteConfirmModal?.classList.add('hidden');
+  if (btnAdminDeleteConfirm) {
+    btnAdminDeleteConfirm.disabled = false;
+    btnAdminDeleteConfirm.textContent = 'Confirm Delete';
+  }
+  if (btnAdminDeleteCancel) btnAdminDeleteCancel.disabled = false;
+}
+
+adminProfileDeleteBtn?.addEventListener('click', () => {
+  if (!ADMIN_USERNAMES.has((currentProfile?.username || '').toLowerCase())) {
+    adminProfileEditStatus.textContent = 'Only an administrator can delete accounts.';
+    return;
+  }
+  const targetUsername = adminProfileTarget?.value.trim() || '';
+  if (targetUsername.length < 3) {
+    adminProfileEditStatus.textContent = 'Enter a valid username (at least 3 characters) to delete.';
+    adminProfileTarget?.focus();
+    return;
+  }
+  if (ADMIN_USERNAMES.has(targetUsername.toLowerCase())) {
+    adminProfileEditStatus.textContent = 'Administrator accounts cannot be deleted here.';
+    adminProfileTarget?.focus();
+    return;
+  }
+
+  pendingDeleteUsername = targetUsername;
+  if (adminDeleteConfirmMsg) {
+    adminDeleteConfirmMsg.textContent = `Permanently delete @${targetUsername} and all of their photos, likes, profile data, Supabase files, and Cloudinary images? This action cannot be undone.`;
+  }
+  adminDeleteConfirmModal?.classList.remove('hidden');
+});
+
+btnAdminDeleteCancel?.addEventListener('click', closeAdminDeleteConfirmModal);
+adminDeleteConfirmModal?.addEventListener('click', (event) => {
+  if (event.target === adminDeleteConfirmModal && !btnAdminDeleteConfirm?.disabled) {
+    closeAdminDeleteConfirmModal();
+  }
+});
+window.addEventListener('keydown', (event) => {
+  if (
+    event.key === 'Escape' &&
+    adminDeleteConfirmModal &&
+    !adminDeleteConfirmModal.classList.contains('hidden') &&
+    !btnAdminDeleteConfirm?.disabled
+  ) {
+    closeAdminDeleteConfirmModal();
+  }
+});
+
+btnAdminDeleteConfirm?.addEventListener('click', async () => {
+  const targetUsername = pendingDeleteUsername;
+  if (!targetUsername) return;
+
+  btnAdminDeleteConfirm.disabled = true;
+  if (btnAdminDeleteCancel) btnAdminDeleteCancel.disabled = true;
+  btnAdminDeleteConfirm.textContent = 'Deleting...';
+  if (adminProfileEditSubmit) adminProfileEditSubmit.disabled = true;
+  if (adminProfileDeleteBtn) adminProfileDeleteBtn.disabled = true;
+  adminProfileEditStatus.textContent = `Deleting @${targetUsername} and all associated content...`;
+
+  try {
+    const { data, error } = await supabase.functions.invoke('admin-delete-user', {
+      body: { username: targetUsername }
+    });
+    if (error || data?.error) {
+      throw new Error(await extractFunctionErrorMessage(error, data, 'Could not delete user.'));
+    }
+
+    const deletedName = data?.deletedUsername || targetUsername;
+    adminProfileEditStatus.textContent = `Deleted @${deletedName} and all Supabase & Cloudinary content.`;
+    adminProfileEditForm?.reset();
+    closeAdminDeleteConfirmModal();
+    showToast(`Deleted user @${deletedName}.`);
+    showcaseLoaded = false;
+    initMainPhotoGallery();
+    loadAdminData();
+  } catch (error) {
+    const msg = error.message || 'Could not delete user.';
+    adminProfileEditStatus.textContent = msg;
+    showToast(msg, true);
+    closeAdminDeleteConfirmModal();
+  } finally {
+    if (adminProfileEditSubmit) adminProfileEditSubmit.disabled = false;
+    if (adminProfileDeleteBtn) adminProfileDeleteBtn.disabled = false;
   }
 });
 
@@ -254,6 +401,10 @@ function initHeroRotator() {
     setTimeout(() => {
       heroTopLine?.classList.add('is-settled');
     }, 900);
+    // Fade in the scroll cue once hero entrance animation completes
+    setTimeout(() => {
+      heroFixedLayer?.classList.add('is-scroll-ready');
+    }, 1350);
   }, 40);
 
   if (bigSlides.length < 2) return;
@@ -296,6 +447,7 @@ function updateHeroScrollVisibility() {
     heroFixedLayer.classList.add('hero-scroll-hidden');
     return;
   }
+  heroScrollAction?.classList.toggle('is-scrolled', window.scrollY > 40);
   const threshold = window.innerHeight * 0.45;
   if (window.scrollY > threshold) {
     heroFixedLayer.classList.add('hero-scroll-hidden');
@@ -303,6 +455,15 @@ function updateHeroScrollVisibility() {
     heroFixedLayer.classList.remove('hero-scroll-hidden');
   }
 }
+
+btnHeroScroll?.addEventListener('click', event => {
+  event.preventDefault();
+  const overlay = document.getElementById('contest-overlay');
+  if (!overlay) return;
+  const navHeight = document.getElementById('main-navbar')?.offsetHeight || 58;
+  const top = Math.max(0, overlay.getBoundingClientRect().top + window.scrollY - navHeight + 16);
+  window.scrollTo({ top, behavior: 'smooth' });
+});
 
 function initHeroScrollObserver() {
   window.addEventListener('scroll', updateHeroScrollVisibility, { passive: true });
@@ -490,6 +651,7 @@ function buildStateSnapshot(overrides = {}) {
     postOrigin: overrides.postOrigin ?? (typeof postOrigin !== 'undefined' ? postOrigin : 'home'),
     postOriginScroll: overrides.postOriginScroll !== undefined ? overrides.postOriginScroll : (typeof postOriginScroll !== 'undefined' ? postOriginScroll : 0),
     authModal: overrides.authModal !== undefined ? overrides.authModal : activeAuthModal,
+    inspectProfile: overrides.inspectProfile !== undefined ? overrides.inspectProfile : adminInspectProfile,
     scrollY: overrides.scrollY !== undefined ? overrides.scrollY : Math.round(window.scrollY)
   };
 }
@@ -515,7 +677,7 @@ function buildUrlFromState(state) {
   let hash = '';
   if (state.authModal) {
     hash = `#${state.authModal}`;
-  } else if (state.view === 'admin') {
+  } else if (state.view === 'admin' || (state.view === 'dashboard' && state.inspectProfile)) {
     hash = state.adminTab && state.adminTab !== 'participants' ? `#admin/${state.adminTab}` : '#admin';
   } else if (state.view === 'dashboard') {
     hash = '#dashboard';
@@ -539,6 +701,7 @@ function isSameNavigationState(a, b) {
   return (
     a.view === b.view &&
     a.adminTab === b.adminTab &&
+    (a.inspectProfile?.id || null) === (b.inspectProfile?.id || null) &&
     a.showcaseCategory === b.showcaseCategory &&
     a.postPhotoId === b.postPhotoId &&
     a.postCategory === b.postCategory &&
@@ -663,7 +826,8 @@ function showView(viewName, options = {}) {
     historyMode = 'push',
     instantScroll = false,
     restoreScrollY = null,
-    adminTab = null
+    adminTab = null,
+    inspectProfile = null
   } = options;
 
   if ((viewName === 'dashboard' || viewName === 'admin') && !currentUser) {
@@ -676,8 +840,13 @@ function showView(viewName, options = {}) {
     return;
   }
 
+  if (viewName !== 'dashboard') {
+    adminInspectProfile = null;
+  }
+
   homeView.classList.add('hidden');
   dashboardView.classList.add('hidden');
+  hideProfilePicTooltip(true);
   adminView.classList.add('hidden');
   resetView.classList.add('hidden');
   postBrowser?.classList.add('hidden');
@@ -734,17 +903,25 @@ function showView(viewName, options = {}) {
     if (historyMode !== 'skip') commitHistory(historyMode, { view: 'rules', homeSection: 'rules', postPhotoId: null, authModal: null });
   } else if (viewName === 'dashboard') {
     const uname = (currentProfile?.username || '').toLowerCase();
-    if (ADMIN_USERNAMES.has(uname)) {
+    const canInspect = Boolean(inspectProfile?.id && ADMIN_USERNAMES.has(uname));
+    adminInspectProfile = canInspect ? inspectProfile : null;
+    if (ADMIN_USERNAMES.has(uname) && !adminInspectProfile) {
       showView('admin', { historyMode: historyMode === 'skip' ? 'skip' : 'replace', instantScroll, adminTab });
       return;
     }
     activeView = 'dashboard';
+    dashboardView.classList.toggle('is-admin-inspect', Boolean(adminInspectProfile));
+    dashAdminInspectBanner?.classList.toggle('hidden', !adminInspectProfile);
+    btnDashLogout?.classList.toggle('hidden', Boolean(adminInspectProfile));
+    if (dashAdminInspectText && adminInspectProfile) {
+      dashAdminInspectText.textContent = `Viewing @${adminInspectProfile.username}'s dashboard — uploads are disabled; you can edit tags and details of existing photos.`;
+    }
     dashboardView.classList.remove('hidden');
     syncNavPill('dashboard');
     window.scrollTo({ top: typeof restoreScrollY === 'number' ? restoreScrollY : 0, behavior: scrollBehavior });
     animateDashProfile();
     renderCurrentSlide();
-    if (historyMode !== 'skip') commitHistory(historyMode, { view: 'dashboard', postPhotoId: null, authModal: null });
+    if (historyMode !== 'skip') commitHistory(historyMode, { view: 'dashboard', inspectProfile: adminInspectProfile, postPhotoId: null, authModal: null });
   } else if (viewName === 'admin') {
     const uname = (currentProfile?.username || '').toLowerCase();
     if (currentProfile && !ADMIN_USERNAMES.has(uname)) {
@@ -806,6 +983,10 @@ btnOpenLogin?.addEventListener('keydown', e => {
 userAvatarPill.addEventListener('click', () => showView('dashboard'));
 btnHeroAction.addEventListener('click', () => currentUser ? showView('dashboard') : openAuthModal('register'));
 btnDashLogout.addEventListener('click', async () => { await supabase.auth.signOut(); showView('home'); });
+btnDashBackAdmin?.addEventListener('click', () => {
+  adminInspectProfile = null;
+  showView('admin');
+});
 btnAdminLogout?.addEventListener('click', async () => { await supabase.auth.signOut(); showView('home'); });
 
 /* ==========================================================================
@@ -1312,6 +1493,7 @@ function updateUIForAuth(user, profile) {
 
     if (heroCtaText) heroCtaText.textContent = 'Dashboard';
   } else {
+    adminInspectProfile = null;
     btnOpenLogin.classList.remove('hidden');
     userAvatarPill.classList.add('hidden');
     if (heroCtaText) heroCtaText.textContent = 'Participate';
@@ -1324,24 +1506,92 @@ function updateUIForAuth(user, profile) {
 }
 
 /* ==========================================================================
-   DASHBOARD PROFILE HEADER ANIMATION
+   DASHBOARD PROFILE HEADER ANIMATION & PROFILE PICTURE TOOLTIP
    ========================================================================== */
+let dashPfpTipShowTimer = null;
+let dashPfpTipFadeTimer = null;
+let dashPfpTipHideTimer = null;
+let dashHeaderAnimStartedAt = 0;
+
+function getLocalDateKey() {
+  return new Date().toLocaleDateString('en-CA');
+}
+
+function hideProfilePicTooltip(immediate = false) {
+  clearTimeout(dashPfpTipShowTimer);
+  clearTimeout(dashPfpTipFadeTimer);
+  clearTimeout(dashPfpTipHideTimer);
+  if (!dashPfpTooltip) return;
+  if (immediate) {
+    dashPfpTooltip.classList.remove('is-visible', 'is-fading');
+    dashPfpTooltip.setAttribute('aria-hidden', 'true');
+    return;
+  }
+  if (!dashPfpTooltip.classList.contains('is-visible')) return;
+  dashPfpTooltip.classList.add('is-fading');
+  dashPfpTipHideTimer = setTimeout(() => {
+    dashPfpTooltip.classList.remove('is-visible', 'is-fading');
+    dashPfpTooltip.setAttribute('aria-hidden', 'true');
+  }, 620);
+}
+
+function maybeScheduleProfilePicTooltip() {
+  if (!dashPfpTooltip || !currentUser || !currentProfile) return;
+  if (isAdminInspecting()) return;
+  if (currentProfile.avatar_url) return;
+  if (dashboardView.classList.contains('hidden')) return;
+
+  const storageKey = `btf_pfp_tip_date_${currentUser.id}`;
+  const todayKey = getLocalDateKey();
+  try {
+    if (localStorage.getItem(storageKey) === todayKey) return;
+  } catch {}
+
+  clearTimeout(dashPfpTipShowTimer);
+  clearTimeout(dashPfpTipFadeTimer);
+  clearTimeout(dashPfpTipHideTimer);
+
+  // Wait for dashboard header slide-in animation (0.65s) and loading to settle
+  const waitMs = Math.max(120, 720 - (Date.now() - dashHeaderAnimStartedAt));
+  dashPfpTipShowTimer = setTimeout(() => {
+    if (!currentUser || !currentProfile || currentProfile.avatar_url) return;
+    if (dashboardView.classList.contains('hidden')) return;
+    try {
+      localStorage.setItem(storageKey, todayKey);
+    } catch {}
+
+    dashPfpTooltip.classList.remove('is-fading');
+    void dashPfpTooltip.offsetWidth;
+    dashPfpTooltip.classList.add('is-visible');
+    dashPfpTooltip.setAttribute('aria-hidden', 'false');
+
+    // Fade away automatically after a few seconds
+    dashPfpTipFadeTimer = setTimeout(() => {
+      hideProfilePicTooltip(false);
+    }, 4500);
+  }, waitMs);
+}
+
 function animateDashProfile() {
-  if (!currentProfile) return;
+  const targetProfile = getDashboardTargetProfile();
+  if (!targetProfile) return;
+
+  hideProfilePicTooltip(true);
+  dashHeaderAnimStartedAt = Date.now();
 
   // Set username
-  if (dashUsernameDisplay) dashUsernameDisplay.textContent = currentProfile.username || 'Contestant';
+  if (dashUsernameDisplay) dashUsernameDisplay.textContent = targetProfile.username || 'Contestant';
 
   // Set pfp
-  if (currentProfile.avatar_url && dashPfpImg) {
-    applyProgressiveImage(dashPfpImg, dashPfpWrap, currentProfile.avatar_url, { variant: 'thumb', eager: true });
+  if (targetProfile.avatar_url && dashPfpImg) {
+    applyProgressiveImage(dashPfpImg, dashPfpWrap, targetProfile.avatar_url, { variant: 'thumb', eager: true });
     dashPfpImg.classList.remove('hidden');
     if (dashPfpPlaceholder) dashPfpPlaceholder.style.display = 'none';
   } else {
     if (dashPfpImg) dashPfpImg.classList.add('hidden');
     if (dashPfpPlaceholder) {
       dashPfpPlaceholder.style.display = 'flex';
-      dashPfpPlaceholder.textContent = (currentProfile.username || 'U').charAt(0).toUpperCase();
+      dashPfpPlaceholder.textContent = (targetProfile.username || 'U').charAt(0).toUpperCase();
     }
   }
 
@@ -1359,7 +1609,16 @@ function animateDashProfile() {
 /* ==========================================================================
    PROFILE PICTURE UPLOAD
    ========================================================================== */
-dashPfpWrap?.addEventListener('click', () => dashPfpInput?.click());
+dashPfpWrap?.addEventListener('click', () => {
+  if (isAdminInspecting()) return;
+  hideProfilePicTooltip(false);
+  dashPfpInput?.click();
+});
+dashPfpTooltip?.addEventListener('click', () => {
+  if (isAdminInspecting()) return;
+  hideProfilePicTooltip(false);
+  dashPfpInput?.click();
+});
 
 dashPfpInput?.addEventListener('change', async e => {
   const file = e.target.files?.[0];
@@ -1472,6 +1731,11 @@ function renderCurrentSlide() {
     void photoSettings.offsetWidth;
     photoSettings.style.animation = '';
   } else {
+    if (photoEmptyLabel) {
+      photoEmptyLabel.textContent = isAdminInspecting()
+        ? 'No photo in this slot (uploads disabled in admin view)'
+        : 'Add photo here';
+    }
     photoEmpty.classList.remove('hidden');
     photoPreview.classList.add('hidden');
     photoPreview.src = '';
@@ -1524,19 +1788,30 @@ slideNext.addEventListener('click', () => {
 /* ==========================================================================
    PHOTO UPLOAD
    ========================================================================== */
-// Click empty area OR the slot itself Ã¢â€ â€™ open file chooser
-photoEmpty.addEventListener('click', () => photoInput.click());
+// Click empty area OR the slot itself → open file chooser (disabled in admin inspect mode)
+photoEmpty.addEventListener('click', () => {
+  if (isAdminInspecting()) return;
+  photoInput.click();
+});
 photoSlot.addEventListener('click', e => {
+  if (isAdminInspecting()) return;
   // Only trigger if clicking the empty state (not the preview image)
   if (!slides[currentSlide].localUrl && !slides[currentSlide].imageUrl) {
     photoInput.click();
   }
 });
 
-// Click preview image Ã¢â€ â€™ replace photo (reset settings)
-photoPreview.addEventListener('click', () => photoInput.click());
+// Click preview image → replace photo (reset settings; disabled in admin inspect mode)
+photoPreview.addEventListener('click', () => {
+  if (isAdminInspecting()) return;
+  photoInput.click();
+});
 
 photoInput.addEventListener('change', e => {
+  if (isAdminInspecting()) {
+    photoInput.value = '';
+    return;
+  }
   const file = e.target.files?.[0];
   if (!file) return;
 
@@ -1611,23 +1886,28 @@ tagSelector.addEventListener('click', e => {
   const btn = e.target.closest('.tag-btn');
   if (!btn) return;
   const tag = btn.dataset.tag;
-  const counts = getOtherCategoryCounts(currentSlide);
 
-  if ((counts[tag] || 0) >= 2) {
-    showToast('Maximum 2 photos allowed per category.', true);
-    return;
-  }
-  if (!counts[tag] && Object.keys(counts).length >= 3) {
-    showToast('You can pick at most 3 categories.', true);
-    return;
+  if (!isAdminInspecting()) {
+    const counts = getOtherCategoryCounts(currentSlide);
+
+    if ((counts[tag] || 0) >= 2) {
+      showToast('Maximum 2 photos allowed per category.', true);
+      return;
+    }
+    if (!counts[tag] && Object.keys(counts).length >= 3) {
+      showToast('You can pick at most 3 categories.', true);
+      return;
+    }
   }
 
   slides[currentSlide].category = tag;
+  slides[currentSlide].saved = false;
   renderTagSelection(tag);
 });
 
 cgCheck.addEventListener('change', () => {
   slides[currentSlide].isColorGraded = cgCheck.checked;
+  slides[currentSlide].saved = false;
 });
 
 layoutRadios.forEach(radio => radio.addEventListener('change', () => {
@@ -1679,11 +1959,12 @@ async function removeSubmissionBackup(path) {
 
 async function refreshDashboardLikesAndShowcase() {
   showcaseLoaded = false;
-  if (currentUser) {
+  const targetUserId = getDashboardTargetUserId();
+  if (targetUserId) {
     const { data } = await supabase
       .from('submissions')
       .select('id,image_url,image_layout,title,category,slot')
-      .eq('user_id', currentUser.id)
+      .eq('user_id', targetUserId)
       .order('slot');
     renderDashboardLikeCards(data || []);
   }
@@ -1692,6 +1973,29 @@ async function refreshDashboardLikesAndShowcase() {
 
 async function persistSlide(idx) {
   const slide = slides[idx];
+  const targetUserId = getDashboardTargetUserId();
+  if (!targetUserId) throw new Error('You must be signed in.');
+
+  if (isAdminInspecting()) {
+    if (slide.file || !slide.imageUrl) {
+      throw new Error('Uploads are disabled when viewing a participant dashboard.');
+    }
+    const { error: dbErr } = await supabase
+      .from('submissions')
+      .update({
+        category: slide.category,
+        is_color_graded: slide.isColorGraded,
+        image_layout: slide.isLandscape ? 'landscape' : 'portrait',
+        title: slide.title.trim(),
+        description: slide.description.trim()
+      })
+      .eq('user_id', targetUserId)
+      .eq('slot', idx + 1);
+    if (dbErr) throw dbErr;
+    slide.saved = true;
+    return;
+  }
+
   let newBackupPath = null;
   try {
     let imageUrl = slide.imageUrl;
@@ -1708,7 +2012,7 @@ async function persistSlide(idx) {
     }
 
     const { error: dbErr } = await supabase.from('submissions').upsert({
-      user_id: currentUser.id,
+      user_id: targetUserId,
       slot: idx + 1,
       image_url: imageUrl,
       image_path: imagePath,
@@ -1744,7 +2048,8 @@ deletePhotoBtn?.addEventListener('click', () => deleteSlide(currentSlide));
 
 async function deleteSlide(idx) {
   const slide = slides[idx];
-  if (!slide.file && !slide.localUrl && !slide.imageUrl) return;
+  const targetUserId = getDashboardTargetUserId();
+  if (!targetUserId || (!slide.file && !slide.localUrl && !slide.imageUrl)) return;
 
   if (deletePhotoBtn) deletePhotoBtn.disabled = true;
   if (deletePhotoLabel) deletePhotoLabel.textContent = 'Deleting...';
@@ -1755,7 +2060,7 @@ async function deleteSlide(idx) {
       const { error: dbErr } = await supabase
         .from('submissions')
         .delete()
-        .eq('user_id', currentUser.id)
+        .eq('user_id', targetUserId)
         .eq('slot', idx + 1);
       if (dbErr) throw dbErr;
     }
@@ -1787,14 +2092,16 @@ async function saveSlide(idx) {
     return;
   }
 
-  const counts = getOtherCategoryCounts(idx);
-  if ((counts[slide.category] || 0) >= 2) {
-    showToast('Maximum 2 photos allowed per category.', true);
-    return;
-  }
-  if (!counts[slide.category] && Object.keys(counts).length >= 3) {
-    showToast('You can pick at most 3 categories.', true);
-    return;
+  if (!isAdminInspecting()) {
+    const counts = getOtherCategoryCounts(idx);
+    if ((counts[slide.category] || 0) >= 2) {
+      showToast('Maximum 2 photos allowed per category.', true);
+      return;
+    }
+    if (!counts[slide.category] && Object.keys(counts).length >= 3) {
+      showToast('You can pick at most 3 categories.', true);
+      return;
+    }
   }
 
   savePhotoBtn.disabled = true;
@@ -1829,19 +2136,24 @@ async function autoSaveSlide(idx) {
    LOAD EXISTING SUBMISSIONS
    ========================================================================== */
 async function loadExistingSubmissions() {
-  if (!currentUser) return;
+  const targetUserId = getDashboardTargetUserId();
+  if (!targetUserId) return;
+  slides = Array.from({ length: SLIDE_COUNT }, () => createEmptySlide());
+  dashLikedSubmissions?.classList.add('hidden');
   setDashLoading(true);
   try {
     const { data, error } = await supabase
       .from('submissions')
       .select('*')
-      .eq('user_id', currentUser.id)
+      .eq('user_id', targetUserId)
       .order('slot');
 
-    if (error || !data || data.length === 0) return;
+    if (error || !data || data.length === 0) {
+      currentSlide = 0;
+      renderCurrentSlide();
+      return;
+    }
 
-    // Reset slides then populate
-    slides = Array.from({ length: SLIDE_COUNT }, () => createEmptySlide());
     for (const sub of data) {
       const idx = (sub.slot || 1) - 1;
       if (idx < 0 || idx >= SLIDE_COUNT) continue;
@@ -1856,10 +2168,15 @@ async function loadExistingSubmissions() {
         isColorGraded: sub.is_color_graded,
         isLandscape: sub.image_layout === 'landscape' || sub.is_landscape === true,
         layoutSelected: true,
-                title:         decoded.title,
+        title:         decoded.title,
         description:   decoded.description,
         saved:         true
       };
+    }
+
+    if (isAdminInspecting() && !slides[currentSlide]?.imageUrl) {
+      const firstPopulatedIdx = slides.findIndex(s => s.imageUrl);
+      if (firstPopulatedIdx >= 0) currentSlide = firstPopulatedIdx;
     }
 
     renderCurrentSlide();
@@ -1869,6 +2186,7 @@ async function loadExistingSubmissions() {
     renderDashboardLikeCards(data);
   } catch {} finally {
     setDashLoading(false);
+    maybeScheduleProfilePicTooltip();
   }
 }
 
@@ -2154,7 +2472,13 @@ async function renderDashboardLikeCards(submissions) {
   if (!dashLikedSubmissions) return;
   if (!submissions?.length) { dashLikedSubmissions.classList.add('hidden'); return; }
   const counts = await fetchLikeCounts(submissions.map(sub => sub.id));
-  dashLikedSubmissions.innerHTML = '<h3>Your photos</h3>';
+  const ownerHeading = isAdminInspecting()
+    ? `${adminInspectProfile?.username || 'Participant'}'s photos`
+    : 'Your photos';
+  dashLikedSubmissions.innerHTML = '';
+  const headingEl = document.createElement('h3');
+  headingEl.textContent = ownerHeading;
+  dashLikedSubmissions.appendChild(headingEl);
   const grid = document.createElement('div');
   grid.className = 'dash-liked-grid';
   submissions.forEach(sub => {
@@ -2693,13 +3017,114 @@ bindPostSwipe(postMedia);
 function bindMobileDrawerDrag() {
   if (!postDrawer) return;
   let dragState = null;
+  let touchState = null;
 
+  const isMobile = () => window.matchMedia('(max-width: 599px)').matches;
+  const getCollapsedOffset = () => Math.max(0, postDrawer.offsetHeight - 76);
+
+  // Touch drag/scroll handling for mobile browsers so scrolling back down at top
+  // of the expanded description cleanly collapses the drawer instead of being
+  // swallowed by browser overscroll / pointercancel.
+  postDrawer.addEventListener('touchstart', event => {
+    if (!isMobile() || event.touches.length !== 1) return;
+    if (event.target.closest('button:not(#post-drawer-grab), input, a')) return;
+    const touch = event.touches[0];
+    const expanded = postDrawer.classList.contains('is-expanded');
+    touchState = {
+      startY: touch.clientY,
+      anchorY: touch.clientY,
+      startX: touch.clientX,
+      lastY: touch.clientY,
+      lastX: touch.clientX,
+      expanded,
+      isGrab: Boolean(event.target.closest('#post-drawer-grab')),
+      baseOffset: expanded ? 0 : getCollapsedOffset(),
+      maxOffset: getCollapsedOffset(),
+      dragging: false
+    };
+  }, { passive: true });
+
+  postDrawer.addEventListener('touchmove', event => {
+    if (!touchState || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    touchState.lastY = touch.clientY;
+    touchState.lastX = touch.clientX;
+    const dx = touch.clientX - touchState.startX;
+
+    if (!touchState.dragging) {
+      const dyFromStart = touch.clientY - touchState.startY;
+      if (Math.abs(dx) > Math.abs(dyFromStart) && Math.abs(dx) > 10) {
+        return;
+      }
+
+      if (!touchState.expanded) {
+        if (Math.abs(dyFromStart) >= 6) {
+          touchState.dragging = true;
+          touchState.anchorY = touchState.startY;
+        }
+      } else if (touchState.isGrab) {
+        if (Math.abs(dyFromStart) >= 4) {
+          touchState.dragging = true;
+          touchState.anchorY = touchState.startY;
+        }
+      } else if (postDrawer.scrollTop > 1) {
+        // Still scrolling inside an overflowing description; update anchor so if
+        // the user reaches scrollTop === 0 and keeps pulling down, it closes cleanly.
+        touchState.anchorY = touch.clientY;
+        return;
+      } else {
+        const dyFromAnchor = touch.clientY - touchState.anchorY;
+        if (dyFromAnchor > 6) {
+          touchState.dragging = true;
+        } else if (dyFromAnchor < -6) {
+          // User is scrolling down inside a long description from the top
+          touchState = null;
+          return;
+        }
+      }
+    }
+
+    if (!touchState.dragging) return;
+    event.preventDefault();
+    const dy = touch.clientY - touchState.anchorY;
+    postDrawer.classList.add('is-dragging');
+    const nextOffset = Math.min(touchState.maxOffset, Math.max(0, touchState.baseOffset + dy));
+    postDrawer.style.transform = `translateY(${nextOffset}px)`;
+  }, { passive: false });
+
+  const endTouch = () => {
+    if (!touchState) return;
+    const dy = touchState.lastY - touchState.anchorY;
+    const dx = touchState.lastX - touchState.startX;
+    const wasDragging = touchState.dragging;
+    const wasExpanded = touchState.expanded;
+    touchState = null;
+
+    postDrawer.classList.remove('is-dragging');
+    postDrawer.style.transform = '';
+    if (wasDragging) {
+      if (wasExpanded && dy > 32) setPostDrawerExpanded(false);
+      else if (!wasExpanded && dy < -32) setPostDrawerExpanded(true);
+    } else if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) {
+      movePost(dx < 0 ? 1 : -1);
+    }
+  };
+
+  postDrawer.addEventListener('touchend', endTouch);
+  postDrawer.addEventListener('touchcancel', () => {
+    touchState = null;
+    postDrawer.classList.remove('is-dragging');
+    postDrawer.style.transform = '';
+  });
+
+  // Mouse / pen fallback for narrow viewports or dev emulation
   postDrawer.addEventListener('pointerdown', event => {
-    if (!window.matchMedia('(max-width: 599px)').matches) return;
+    if (event.pointerType === 'touch') return;
+    if (!isMobile()) return;
     if (event.target.closest('button:not(#post-drawer-grab), input, a')) return;
     const expanded = postDrawer.classList.contains('is-expanded');
     if (expanded && postDrawer.scrollTop > 0 && !event.target.closest('#post-drawer-grab')) return;
-    const collapsedOffset = Math.max(0, postDrawer.offsetHeight - 70);
+    const collapsedOffset = getCollapsedOffset();
     dragState = {
       startY: event.clientY,
       startX: event.clientX,
@@ -2715,7 +3140,6 @@ function bindMobileDrawerDrag() {
     const dx = event.clientX - dragState.startX;
     if (!dragState.moved && Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
     if (Math.abs(dx) > Math.abs(dy) && !dragState.moved) {
-      // Let horizontal swipe propagate cleanly
       return;
     }
     dragState.moved = true;
@@ -2746,7 +3170,7 @@ function bindMobileDrawerDrag() {
     postDrawer.style.transform = '';
   });
   postDrawerGrab?.addEventListener('click', () => {
-    if (!window.matchMedia('(max-width: 599px)').matches) return;
+    if (!isMobile()) return;
     setPostDrawerExpanded(!postDrawer.classList.contains('is-expanded'));
   });
 }
@@ -3166,9 +3590,19 @@ async function loadAdminData() {
       const infoCol = document.createElement('div');
       infoCol.className = 'admin-user-info-col';
 
-      const nameEl = document.createElement('span');
-      nameEl.className = 'admin-user-name';
+      const isParticipantProfile = Boolean(
+        profile?.id && !ADMIN_USERNAMES.has(String(profile.username || '').toLowerCase())
+      );
+      const nameEl = document.createElement(isParticipantProfile ? 'button' : 'span');
+      nameEl.className = isParticipantProfile
+        ? 'admin-user-name admin-user-name-btn'
+        : 'admin-user-name';
       nameEl.textContent = profile?.username || 'Unknown';
+      if (isParticipantProfile) {
+        nameEl.type = 'button';
+        nameEl.title = `Open ${profile.username}'s dashboard`;
+        nameEl.addEventListener('click', () => openAdminInspectDashboard(profile));
+      }
 
       const ipWrap = document.createElement('div');
       ipWrap.className = 'admin-ip-wrap';
@@ -3509,7 +3943,7 @@ supabase.auth.onAuthStateChange((event, session) => {
    Runs hover-style Uiverse button animations smoothly on touch tap
    ========================================================================== */
 function initMobileTapAnimations() {
-  const animSelector = '.hero-cta-btn, .uiv-save-btn, .uiv-delete-btn, .nav-login-btn';
+  const animSelector = '.hero-cta-btn, .hero-scroll-action, .uiv-save-btn, .uiv-delete-btn, .nav-login-btn';
   const tapTimers = new WeakMap();
 
   function triggerTapAnim(el) {
@@ -3596,7 +4030,8 @@ async function applyHistoryState(rawState) {
         historyMode: 'skip',
         instantScroll: true,
         restoreScrollY: typeof state.scrollY === 'number' ? state.scrollY : null,
-        adminTab: state.adminTab || 'participants'
+        adminTab: state.adminTab || 'participants',
+        inspectProfile: state.inspectProfile || null
       });
     }
 

@@ -5,7 +5,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-const adminUsernames = new Set(['epicmaster__', 'kimi_admin', 'zenwarrior_admin']);
+const adminUsernames = new Set(['epicmaster__', 'kimi_admin', 'zenwarrior_admin', 'darkknight_admin']);
 
 function respond(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
@@ -36,7 +36,10 @@ Deno.serve(async (request) => {
     const adminClient = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: callerProfile, error: callerProfileError } = await adminClient
       .from('profiles').select('username').eq('id', callerData.user.id).maybeSingle();
-    if (callerProfileError || !callerProfile || !adminUsernames.has(String(callerProfile.username).toLowerCase())) {
+    const callerIsAdmin =
+      callerData.user.app_metadata?.role === 'admin' ||
+      Boolean(callerProfile && adminUsernames.has(String(callerProfile.username).toLowerCase()));
+    if (callerProfileError || !callerIsAdmin) {
       return respond(403, { error: 'Administrator access is required.' });
     }
 

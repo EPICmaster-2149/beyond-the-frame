@@ -44,8 +44,8 @@
     />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="preconnect" href="https://tjsnjtzcaannryzsxhnf.supabase.co" crossorigin />
-    <script type="module" crossorigin src="/assets/index-LzXJYt2t.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BxU9_mkG.css">
+    <script type="module" crossorigin src="/assets/index-BK1mew4N.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DBSXwt1M.css">
   </head>
   <body>
     <!-- Fixed Still Hero Background (Cropped per viewport, dark vignette overlay) -->
@@ -183,6 +183,19 @@
               </button>
             </div>
           </div>
+          <!-- From Uiverse.io by ArturCodeCraft - https://uiverse.io/ArturCodeCraft/afraid-fish-22 -->
+          <div class="hero-scroll-action" id="hero-scroll-action">
+            <a class="hero-scroll-link" id="btn-hero-scroll" href="#contest-overlay" aria-label="Scroll down to view contest submissions and details">
+              <div class="hero-scroll-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M0 0h24v24H0z" fill="none"></path>
+                  <path d="M11.9997 13.1716L7.04996     8.22186L5.63574 9.63607L11.9997 16L18.3637 9.63607L16.9495 8.22186L11.9997 13.1716Z" fill="currentColor"></path>
+                </svg>
+              </div>
+              <span class="hero-scroll-text">Scroll</span>
+            </a>
+          </div>
+
           <a class="instagram-fab is-unavailable" id="instagram-fab" aria-label="Contest Instagram profile" role="link" aria-disabled="true" tabindex="0" title="Instagram profile link coming soon">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="2" />
@@ -448,14 +461,49 @@
       <!-- DASHBOARD VIEW -->
       <div id="dashboard-view" class="view view-dark-surface hidden">
         <div class="dash-container">
+          <!-- Admin inspection banner (shown only when an admin opens a participant's dashboard) -->
+          <div class="dash-admin-inspect-banner hidden" id="dash-admin-inspect-banner">
+            <span class="dash-admin-inspect-text" id="dash-admin-inspect-text">Admin view</span>
+            <button type="button" class="btn dash-back-admin-btn" id="btn-dash-back-admin">&#8592; Back to Admin</button>
+          </div>
+
           <!-- Profile shadow overlay card (lighter dark bg + shadow, pfp & name left, sign out right) -->
           <div class="elevated-overlay-card dash-profile-card">
             <div class="dash-profile-header" id="dash-profile-header">
-              <div class="dash-pfp-wrap" id="dash-pfp-wrap">
-                <img class="dash-pfp-img hidden" id="dash-pfp-img" alt="Profile" />
-                <div class="dash-pfp-placeholder" id="dash-pfp-placeholder">U</div>
-                <div class="dash-pfp-overlay" id="dash-pfp-overlay" title="Upload photo">+</div>
-                <input type="file" id="dash-pfp-input" accept="image/jpeg,image/png,image/webp" hidden />
+              <div class="dash-pfp-anchor" id="dash-pfp-anchor">
+                <div class="dash-pfp-wrap" id="dash-pfp-wrap">
+                  <img class="dash-pfp-img hidden" id="dash-pfp-img" alt="Profile" />
+                  <div class="dash-pfp-placeholder" id="dash-pfp-placeholder">U</div>
+                  <div class="dash-pfp-overlay" id="dash-pfp-overlay" title="Upload photo">+</div>
+                  <input type="file" id="dash-pfp-input" accept="image/jpeg,image/png,image/webp" hidden />
+                </div>
+                <!-- From Uiverse.io by ayman-ashine - https://uiverse.io/ayman-ashine/curvy-starfish-3 -->
+                <div class="dash-pfp-tooltip" id="dash-pfp-tooltip" role="status" aria-live="polite" aria-hidden="true">
+                  <div class="dash-pfp-tooltip-inner">
+                    <svg
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      height="18"
+                      width="18"
+                      xmlns="http://www.w3.org/2000/svg"
+                      class="dash-pfp-tooltip-icon"
+                      aria-hidden="true"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"
+                      ></path>
+                      <circle cx="12" cy="13.5" r="3.5" stroke-width="2"></circle>
+                    </svg>
+                    <span>Click to add profile picture</span>
+                  </div>
+                  <div class="dash-pfp-tooltip-arrow" aria-hidden="true"></div>
+                  <div class="dash-pfp-tooltip-cover" aria-hidden="true">
+                    <div class="dash-pfp-tooltip-cover-arrow"></div>
+                  </div>
+                </div>
               </div>
               <h2 class="dash-username" id="dash-username-display">Username</h2>
             </div>
@@ -775,7 +823,7 @@
             <!-- Edit participant account details -->
             <form class="admin-abuse-section admin-profile-edit" id="admin-profile-edit-form">
               <h2 class="admin-abuse-heading">Edit Participant Account</h2>
-              <p class="admin-abuse-desc">Update a participant's username or recovery email.</p>
+              <p class="admin-abuse-desc">Update a participant's username or recovery email, or permanently delete their account and all content.</p>
               <label class="admin-edit-label" for="admin-profile-target">Current username</label>
               <input type="text" id="admin-profile-target" class="round-input admin-ip-input" placeholder="Username to find" minlength="3" maxlength="30" required autocomplete="off" />
               <div class="admin-profile-edit-fields">
@@ -788,7 +836,10 @@
                   <input type="email" id="admin-profile-new-email" class="round-input admin-ip-input" placeholder="Add or update recovery email" autocomplete="email" />
                 </div>
               </div>
-              <button class="btn admin-ip-btn admin-profile-edit-submit" id="admin-profile-edit-submit" type="submit">Save Account Details</button>
+              <div class="admin-profile-edit-actions">
+                <button class="btn admin-ip-btn admin-profile-edit-submit" id="admin-profile-edit-submit" type="submit">Save Account Details</button>
+                <button class="btn admin-ip-btn admin-ip-btn-ban admin-profile-delete-btn" id="admin-profile-delete-btn" type="button">Delete User</button>
+              </div>
               <p class="admin-profile-edit-status" id="admin-profile-edit-status" role="status" aria-live="polite"></p>
             </form>
 
@@ -938,6 +989,19 @@
         <h3 class="size-error-title">File Too Large</h3>
         <p class="size-error-msg" id="size-error-msg">The selected file exceeds the maximum allowed size.</p>
         <button class="btn btn-submit" id="btn-size-error-ok">Got it</button>
+      </div>
+    </div>
+
+    <!-- ADMIN DELETE USER CONFIRMATION MODAL -->
+    <div class="modal-backdrop hidden" id="admin-delete-confirm-modal">
+      <div class="modal-card size-error-card admin-delete-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="admin-delete-confirm-title">
+        <p class="size-error-icon">!</p>
+        <h3 class="size-error-title" id="admin-delete-confirm-title">Delete User Account?</h3>
+        <p class="size-error-msg" id="admin-delete-confirm-msg">Are you sure you want to permanently delete this user and all of their content?</p>
+        <div class="modal-actions admin-delete-confirm-actions">
+          <button type="button" class="btn btn-cancel" id="btn-admin-delete-cancel">Cancel</button>
+          <button type="button" class="btn admin-ip-btn-ban admin-delete-confirm-submit" id="btn-admin-delete-confirm">Confirm Delete</button>
+        </div>
       </div>
     </div>
 
